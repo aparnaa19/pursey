@@ -29,9 +29,15 @@ export function LoginScreen({ startProblem, onLoggedIn, onTry }: { startProblem:
       <p>Log in with your Gmail and I’ll keep everything safe, even if you change phones.</p>
       <p className="problem" role="status">{problem}</p>
       {googleReady ? (
-        <button className="button" disabled={busy} onClick={() => void start()}>
-          {busy ? 'Getting your things…' : 'Continue with Google'}
-        </button>
+        <>
+          <button className="button" disabled={busy} onClick={() => void start()}>
+            {busy ? 'Getting your things…' : 'Continue with Google'}
+          </button>
+          <div className="login-tip">
+            <strong>First time? Google will ask your permission.</strong>
+            <p>It’s only so I can save my own backup in your Drive. Google may call me “{location.host}”. That’s me!</p>
+          </div>
+        </>
       ) : (
         <>
           <button className="button" disabled>Continue with Google</button>
