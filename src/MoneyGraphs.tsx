@@ -1,0 +1,101 @@
+import { mdiChevronRight } from '@mdi/js';
+import { db } from './db';
+import { Icon } from './Icon';
+import { monthLabel, monthOf, monthsBetween, shiftMonth, today } from './lib/dates';
+import { formatPaise, formatShort } from './lib/money';
+import { summarise, type MonthSummary } from './lib/totals';
+import { paths } from './router';
+
+/** The three things she can follow, in the order they are shown. */
+export const MEASURES = ['credited', 'saved', 'spent'] as const;
+export type Measure = (typeof MEASURES)[number];
+
+export const measureLabel = (what: Measure, amount: number) =>
+  what === 'credited' ? 'Credited' : what === 'spent' ? 'Spent' : amount < 0 ? 'Overspent by' : 'Saved';
+export const measureAmount = (what: Measure, amount: number) =>
+  formatPaise(what === 'saved' ? Math.abs(amount) : amount);
+
+export type MonthTotals = { month: string; summary: MonthSummary };
+
+/** Six months ending now, or ending at the chosen month when that is further back. */
+export async function loadMonths(month: string): Promise<MonthTotals[]> {
+  const now = monthOf(today());
+  const last = month > shiftMonth(now, -6) ? now : month;
+  const months = monthsBetween(shiftMonth(last, -5), last);
+  const all = await db.transactions.where('date').between(months[0], `${last}-31`, true, true).toArray();
+  return months.map((m) => ({ month: m, summary: summarise(all.filter((t) => monthOf(t.date) === m)) }));
+}
+
+/** Bars go up from the line, or down from it when the amount is below zero. */
+function barHeights(amounts: number[], scale: number[], height: number) {
+  const up = Math.max(0, ...scale);
+  const down = Math.max(0, ...scale.map((n) => -n));
+  const one = height / (up + down || 1);
+  return { up: up * one, down: down * one, bars: amounts.map((n) => (n === 0 ? 0 : Math.max(3, Math.abs(n) * one))) };
+}
+
+/** One small graph per measure on Home. All three share a scale, so their bars can be compared. */
+export function MoneyCards({ months, month, summary }: { months: MonthTotals[]; month: string; summary: MonthSummary }) {
+  const biggest = Math.max(1, ...months.flatMap((m) => MEASURES.map((what) => Math.abs(m.summary[what]))));
+  return (
+    <div className="money-cards">
+      {MEASURES.map((what) => {
+        const amounts = months.map((m) => m.summary[what]);
+        const lowest = Math.min(0, ...amounts);
+        const { up, down, bars } = barHeights(amounts, [biggest, lowest], 46);
+        return (
+          <a key={what} className={`card money-card money-${what}`} href={paths.money(what, month)}>
+            <span className="money-text">
+              {measureLabel(what, summary[what])}
+              <strong>{measureAmount(what, summary[what])}</strong>
+            </span>
+            <span className="mini" aria-hidden="true">
+              {months.map((m, i) => (
+                <span key={m.month} className={m.month === month ? 'mini-now' : undefined}>
+                  <span className="up" style={{ height: up }}>
+                    {amounts[i] > 0 && <i style={{ height: bars[i] }} />}
+                  </span>
+                  {down > 0 && (
+                    <span className="down" style={{ height: down }}>
+                      {amounts[i] < 0 && <i style={{ height: bars[i] }} />}
+                    </span>
+                  )}
+                  <small>{monthLabel(m.month)[0]}</small>
+                </span>
+              ))}
+            </span>
+            <Icon path={mdiChevronRight} />
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The big version, with amounts. Tap a bar to see that month. */
+export function MoneyGraph({ months, month, what, onPick }: { months: MonthTotals[]; month: string; what: Measure; onPick: (month: string) => void }) {
+  const amounts = months.map((m) => m.summary[what]);
+  const { up, down, bars } = barHeights(amounts, amounts, 120);
+  return (
+    <section className={`card graph money-${what}`}>
+      {months.map((m, i) => (
+        <button
+          key={m.month}
+          aria-label={`${monthLabel(m.month)}, ${measureLabel(what, amounts[i])} ${measureAmount(what, amounts[i])}`}
+          aria-current={m.month === month || undefined}
+          onClick={() => onPick(m.month)}
+        >
+          <span className="up" style={{ height: up + 20 }}>
+            {amounts[i] > 0 && <>{formatShort(amounts[i])}<i style={{ height: bars[i] }} /></>}
+          </span>
+          {down > 0 && (
+            <span className="down" style={{ height: down + 20 }}>
+              {amounts[i] < 0 && <><i style={{ height: bars[i] }} />{formatShort(amounts[i])}</>}
+            </span>
+          )}
+          <span className="graph-month">{monthLabel(m.month).slice(0, 3)}</span>
+        </button>
+      ))}
+    </section>
+  );
+}

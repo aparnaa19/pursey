@@ -1,0 +1,155 @@
+import Dexie, { type EntityTable } from 'dexie';
+import { isRealDate } from './lib/dates';
+import type { Items } from './lib/merge';
+
+export type TransactionKind =
+  | 'spend'
+  | 'credit' // money received, other than refunds and cashback
+  | 'refund'
+  | 'cashback'
+  | 'atm' // cash taken out: "Moved to cash", not spending
+  | 'not_spending'; // own transfers, savings, card bill payments
+
+export interface Transaction {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Always above zero. `kind` says which way the money went. */
+  amountPaise: number;
+  kind: TransactionKind;
+  /** null = not chosen yet */
+  categoryId: string | null;
+  /** Shop or person. Empty for cash entries. */
+  payee: string;
+  note: string;
+  source: 'cash' | 'gpay' | 'bank' | 'card';
+  /** She chose the category for this one payment only, so her choice for the payee leaves it alone. */
+  single?: true;
+}
+
+/** A remembered choice for everything from one payee. */
+export interface PayeeRule {
+  key: string;
+  name: string;
+  categoryId: string;
+  /** A shop paid by card, so longer versions of the name count too. Not set for people. */
+  shop?: true;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  order: number;
+  /** She made this one. The app never removes or renames it. */
+  own?: true;
+  /** Chosen look, for her own categories or ones she changed. Names from ICONS in Icon.tsx. */
+  icon?: string;
+  colour?: string;
+}
+
+/** The Google backup: what the phone and the copy had in common when they last matched. */
+export interface SyncState {
+  id: 'google';
+  fileId: string;
+  items: Items;
+  email: string;
+  at: number;
+}
+
+export const DEFAULT_CATEGORIES: Category[] = [
+  ['food', 'Food & eating out'],
+  ['groceries', 'Groceries'],
+  ['beauty', 'Skincare & beauty'],
+  ['clothes', 'Clothes'],
+  ['travel', 'Travel'],
+  ['bills', 'Bills & recharge'],
+  ['health', 'Health'],
+  ['home', 'Home & rent'],
+  ['entertainment', 'Entertainment'],
+  ['gifts', 'Gifts & family'],
+  ['misc', 'Miscellaneous'],
+  ['other', 'Other'],
+].map(([id, name], order) => ({ id, name, order }));
+
+// The app's first name. Changing it would leave everyone's saved data behind.
+export const db = new Dexie('my-spending') as Dexie & {
+  transactions: EntityTable<Transaction, 'id'>;
+  categories: EntityTable<Category, 'id'>;
+  rules: EntityTable<PayeeRule, 'key'>;
+  sync: EntityTable<SyncState, 'id'>;
+};
+
+db.version(1).stores({
+  transactions: 'id, date',
+  categories: 'id, order',
+});
+
+db.version(2).stores({ rules: 'key' });
+db.version(3).upgrade(async (tx) => {
+  // Phones that already had the first 11: put Miscellaneous just before Other.
+  await tx.table('categories').put({ id: 'misc', name: 'Miscellaneous', order: 9.5 });
+});
+
+db.version(4).stores({ sync: 'id' });
+
+// Runs once, the first time the app is opened on a device.
+db.on('populate', (tx) => {
+  tx.table('categories').bulkAdd(DEFAULT_CATEGORIES);
+});
+
+export interface CashEntry {
+  amountPaise: number;
+  categoryId: string;
+  date: string;
+  note: string;
+}
+
+function checkCashEntry(entry: CashEntry) {
+  if (!Number.isSafeInteger(entry.amountPaise) || entry.amountPaise <= 0) {
+    throw new Error('Amount must be whole paise above zero');
+  }
+  if (!isRealDate(entry.date)) throw new Error('Not a real date');
+  if (!entry.categoryId) throw new Error('A category is needed');
+}
+
+// crypto.randomUUID is missing on plain http pages, so build the id from random bytes.
+export function newId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+export async function addCash(entry: CashEntry): Promise<string> {
+  checkCashEntry(entry);
+  const id = newId();
+  await db.transactions.add({
+    id,
+    date: entry.date,
+    amountPaise: entry.amountPaise,
+    kind: 'spend',
+    categoryId: entry.categoryId,
+    payee: '',
+    note: entry.note.trim(),
+    source: 'cash',
+  });
+  return id;
+}
+
+export async function updateCash(id: string, entry: CashEntry): Promise<void> {
+  checkCashEntry(entry);
+  const changed = await db.transactions.where({ id }).modify({
+    date: entry.date,
+    amountPaise: entry.amountPaise,
+    categoryId: entry.categoryId,
+    note: entry.note.trim(),
+  });
+  if (changed !== 1) throw new Error('This entry no longer exists');
+}
+
+export async function deleteTransaction(id: string): Promise<void> {
+  await db.transactions.delete(id);
+}
+
+export function transactionsInMonth(month: string): Promise<Transaction[]> {
+  return db.transactions.where('date').startsWith(month + '-').toArray();
+}

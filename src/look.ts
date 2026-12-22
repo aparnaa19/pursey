@@ -1,0 +1,96 @@
+// How the app looks: colour, light or dark, and font. Kept in localStorage, not the database,
+// so it can be applied before the first screen is drawn.
+import { useSyncExternalStore } from 'react';
+
+export const THEMES = [
+  { id: 'pink', name: 'Pink', colour: '#f0779a', bar: '#ffdfe7' },
+  { id: 'lavender', name: 'Lavender', colour: '#a98ae0', bar: '#ebe2fb' },
+  { id: 'peach', name: 'Peach', colour: '#f2936a', bar: '#ffe4d6' },
+  { id: 'mint', name: 'Mint', colour: '#5dbd96', bar: '#d3f0e2' },
+  { id: 'sky', name: 'Sky', colour: '#6aaee6', bar: '#d8eafb' },
+] as const;
+
+export const FONTS = [
+  { id: 'nunito', name: 'Soft', family: "'Nunito Variable'" },
+  { id: 'quicksand', name: 'Airy', family: "'Quicksand Variable'" },
+  { id: 'baloo', name: 'Bubbly', family: "'Baloo 2 Variable'" },
+  { id: 'phone', name: 'Phone’s font', family: 'system-ui' },
+] as const;
+
+export const MODES = [
+  { id: 'light', name: 'Light' },
+  { id: 'dark', name: 'Dark' },
+  { id: 'auto', name: 'Like phone' },
+] as const;
+
+export interface Look {
+  theme: (typeof THEMES)[number]['id'];
+  mode: (typeof MODES)[number]['id'];
+  font: (typeof FONTS)[number]['id'];
+}
+
+const KEY = 'look';
+const listeners = new Set<() => void>();
+const phoneIsDark = matchMedia('(prefers-color-scheme: dark)');
+
+const has = (list: readonly { id: string }[], id: unknown) => list.some((item) => item.id === id);
+
+export const DEFAULT_LOOK: Look = { theme: 'pink', mode: 'auto', font: 'nunito' };
+
+/** Keeps only choices this app knows. */
+export function cleanLook(saved: any): Look {
+  const look = { ...DEFAULT_LOOK };
+  if (has(THEMES, saved?.theme)) look.theme = saved.theme;
+  if (has(MODES, saved?.mode)) look.mode = saved.mode;
+  if (has(FONTS, saved?.font)) look.font = saved.font;
+  return look;
+}
+
+function load(): Look {
+  try {
+    return cleanLook(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
+  } catch {
+    // Nothing usable saved.
+    return { ...DEFAULT_LOOK };
+  }
+}
+
+let look = load();
+export const getLook = () => look;
+
+function apply() {
+  const root = document.documentElement;
+  const dark = look.mode === 'dark' || (look.mode === 'auto' && phoneIsDark.matches);
+  root.dataset.theme = look.theme;
+  root.dataset.mode = dark ? 'dark' : 'light';
+  root.style.setProperty('--font', FONTS.find((f) => f.id === look.font)!.family);
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', dark ? '#2f2329' : THEMES.find((t) => t.id === look.theme)!.bar);
+}
+
+export function startLook() {
+  apply();
+  phoneIsDark.addEventListener('change', apply);
+}
+
+export function changeLook(change: Partial<Look>) {
+  look = { ...look, ...change };
+  apply();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(look));
+  } catch {
+    // Storage is blocked: the look still changes until the app is closed.
+  }
+  listeners.forEach((tell) => tell());
+}
+
+export function useLook(): Look {
+  return useSyncExternalStore(
+    (tell) => {
+      listeners.add(tell);
+      return () => listeners.delete(tell);
+    },
+    () => look,
+  );
+}

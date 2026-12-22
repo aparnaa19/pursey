@@ -1,0 +1,156 @@
+import { mdiCalendarMonth, mdiCashMultiple, mdiCashRefund, mdiChevronDown, mdiChevronRight, mdiSale } from '@mdi/js';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { BackupReminder } from '../BackupReminder';
+import { db, transactionsInMonth } from '../db';
+import { Badge, CategoryIcon, Icon, useCategoryLook } from '../Icon';
+import { monthLabel, monthOf, today } from '../lib/dates';
+import { formatPaise } from '../lib/money';
+import { summarise, type MonthSummary } from '../lib/totals';
+import { loadMonths, MoneyCards } from '../MoneyGraphs';
+import { Purse } from '../Purse';
+import { paths } from '../router';
+
+export function Home({ month }: { month: string }) {
+  const data = useLiveQuery(async () => {
+    const [transactions, categories, months, toChoose] = await Promise.all([
+      transactionsInMonth(month),
+      db.categories.toArray(),
+      loadMonths(month),
+      db.transactions.filter((t) => t.kind === 'spend' && t.categoryId === null).count(),
+    ]);
+    return {
+      month,
+      count: transactions.length,
+      toChoose,
+      months,
+      summary: summarise(transactions),
+      names: new Map(categories.map((c) => [c.id, c.name])),
+    };
+  }, [month]);
+
+  const summary = data?.month === month ? data.summary : null;
+
+  return (
+    <main className="screen">
+      <header className="hero">
+        <h1>
+          <a
+            className="month-pill"
+            href={paths.calendar(month, month === monthOf(today()) ? today() : undefined)}
+            aria-label={`${monthLabel(month)}. Open calendar`}
+          >
+            <Icon path={mdiCalendarMonth} />
+            {monthLabel(month)}
+            <Icon path={mdiChevronDown} />
+          </a>
+        </h1>
+        {summary && (
+          <div className="spent">
+            <p>
+              Spent
+              <strong>{formatPaise(summary.spent)}</strong>
+            </p>
+            <a className="ask-purse" href={paths.ask} aria-label="Ask me about your money">
+              <span className="bubble">Ask me!</span>
+              <Purse mood={data?.count === 0 ? 'sleepy' : summary.saved < 0 ? 'worried' : 'happy'} />
+            </a>
+          </div>
+        )}
+      </header>
+      {data && summary && <MoneyCards months={data.months} month={month} summary={summary} />}
+      <BackupReminder />
+      {data && data.toChoose > 0 && (
+        <a className="card row choose-link" href={paths.choose}>
+          <CategoryIcon id={null} />
+          <strong className="row-main">Needs your choice ({data.toChoose})</strong>
+          <Icon path={mdiChevronRight} />
+        </a>
+      )}
+
+      {data && summary && data.count === 0 && (
+        <div className="blank">
+          <h2>Nothing here yet</h2>
+          <p>Tap Add cash below to add what you spent.</p>
+        </div>
+      )}
+      {data && summary && data.count > 0 && (
+        <>
+          <Categories month={month} summary={summary} names={data.names} />
+          <OtherMoney summary={summary} />
+        </>
+      )}
+    </main>
+  );
+}
+
+function Categories({
+  month,
+  summary,
+  names,
+}: {
+  month: string;
+  summary: MonthSummary;
+  names: Map<string, string>;
+}) {
+  const look = useCategoryLook();
+  if (summary.categories.length === 0) return null;
+  const biggest = summary.categories[0].totalPaise;
+
+  return (
+    <section className="card">
+      <h2 className="section-title">Where it went</h2>
+      <ul>
+        {summary.categories.map(({ categoryId, totalPaise }) => (
+          <li key={categoryId ?? ''}>
+            <a className="row" href={categoryId === null ? paths.choose : paths.category(month, categoryId)}>
+              <CategoryIcon id={categoryId} />
+              <span className="row-main">
+                <span className="row-line">
+                  <span>{categoryName(names, categoryId)}</span>
+                  <strong>{formatPaise(totalPaise)}</strong>
+                </span>
+                <span
+                  className="bar"
+                  style={{
+                    width: `${(totalPaise / biggest) * 100}%`,
+                    background: look(categoryId).colour,
+                  }}
+                />
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function OtherMoney({ summary }: { summary: MonthSummary }) {
+  const rows = [
+    { label: 'Refunds', amount: summary.refunds, icon: mdiCashRefund },
+    { label: 'Cashback', amount: summary.cashback, icon: mdiSale },
+    { label: 'Moved to cash', amount: summary.movedToCash, icon: mdiCashMultiple },
+  ].filter((row) => row.amount > 0);
+  if (rows.length === 0) return null;
+
+  return (
+    <section className="card">
+      <h2 className="section-title">Not counted as spent</h2>
+      <ul>
+        {rows.map(({ label, amount, icon }) => (
+          <li key={label} className="row">
+            <Badge path={icon} />
+            <span className="row-main row-line">
+              <span>{label}</span>
+              <strong>{formatPaise(amount)}</strong>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function categoryName(names: Map<string, string>, id: string | null): string {
+  return (id !== null && names.get(id)) || 'Not chosen yet';
+}

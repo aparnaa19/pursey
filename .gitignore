@@ -1,0 +1,10 @@
+# Real statements: never commit
+/samples
+
+node_modules
+dist
+*.local
+*.log
+.DS_Store
+.env
+.env.local
