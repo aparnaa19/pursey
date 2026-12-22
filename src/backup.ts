@@ -2,12 +2,13 @@
 import { DEFAULT_CATEGORIES, db, type Category, type PayeeRule, type Transaction } from './db';
 import { LAST_RESORT } from './categories';
 import { isRealDate } from './lib/dates';
-import { merge, same, type Items } from './lib/merge';
+import { isGone, merge, same, type Items } from './lib/merge';
 import { changeLook, cleanLook, DEFAULT_LOOK, getLook } from './look';
 
 export class BadCopy extends Error {}
 
-const VERSION = 1;
+// 2 added the record of what was deleted. Older copies are still read.
+const VERSION = 2;
 const KINDS = ['spend', 'credit', 'refund', 'cashback', 'atm', 'not_spending'];
 const SOURCES = ['cash', 'gpay', 'bank', 'card'];
 
@@ -28,7 +29,9 @@ const untouched = (): Items => ({
   ...Object.fromEntries(DEFAULT_CATEGORIES.map((c) => [`c:${c.id}`, c])),
 });
 
-export const toText = (items: Items) => JSON.stringify({ app: 'my-spending', version: VERSION, items });
+/** `number` goes up with every save, which shows when Google hands back an older copy. */
+export const toText = (items: Items, number = 0) => JSON.stringify({ app: 'my-spending', version: VERSION, number, items });
+export const numberOf = (text: string): number => Number(JSON.parse(text).number) || 0;
 
 /** Checks everything first, so a damaged or wrong file changes nothing. */
 export function fromText(text: string): Items {
@@ -46,7 +49,7 @@ export function fromText(text: string): Items {
   for (const [key, item] of Object.entries<any>(copy.items)) {
     const good =
       item && typeof item === 'object' &&
-      (key === 'look' ||
+      (key === 'look' || (isGone(key) && item.gone === true) ||
         (key === `t:${item.id}` && isRealDate(item.date) && Number.isSafeInteger(item.amountPaise) && item.amountPaise > 0 &&
           KINDS.includes(item.kind) && SOURCES.includes(item.source) && isText(item.payee, item.note) &&
           (item.categoryId === null || isText(item.categoryId))) ||
@@ -63,6 +66,7 @@ export async function bringIn(copy: Items, base?: Items): Promise<Items> {
     const phone = await takeItems();
     const next = merge(base ?? untouched(), phone, copy, base ? 'phone' : 'copy');
     next[`c:${LAST_RESORT}`] ??= DEFAULT_CATEGORIES.find((c) => c.id === LAST_RESORT)!;
+    delete next[`x:c:${LAST_RESORT}`];
     // One side may have deleted a category the other was still using.
     for (const [key, item] of Object.entries(next) as [string, Transaction][]) {
       if ((key.startsWith('t:') || key.startsWith('r:')) && item.categoryId && !next[`c:${item.categoryId}`]) {

@@ -9,6 +9,7 @@ import { summarise, type MonthSummary } from '../lib/totals';
 import { loadMonths, MoneyCards } from '../MoneyGraphs';
 import { Purse } from '../Purse';
 import { paths } from '../router';
+import { Slow } from '../Slow';
 import { UploadedCard } from '../UploadedCard';
 
 export function Home({ month }: { month: string }) {
@@ -58,6 +59,7 @@ export function Home({ month }: { month: string }) {
           </div>
         )}
       </header>
+      {!data && <Slow />}
       {data && summary && <MoneyCards months={data.months} month={month} summary={summary} />}
       <UploadedCard />
       <BackupReminder />

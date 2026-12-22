@@ -1,9 +1,9 @@
 // Keeps this phone and the copy in her Google Drive the same.
 import { liveQuery } from 'dexie';
-import { bringIn, countPayments, fromText, takeItems, toText } from './backup';
+import { bringIn, countPayments, fromText, numberOf, takeItems, toText } from './backup';
 import { db } from './db';
-import { findCopy, googleReady, saveCopy, signedIn, whoIsIt } from './google';
-import { sameItems } from './lib/merge';
+import { findCopy, googleReady, GoogleProblem, saveCopy, signedIn, whoIsIt } from './google';
+import { sameItems, withoutGone } from './lib/merge';
 
 export const link = async () => {
   return (await db.sync.get('google')) ?? null;
@@ -28,11 +28,18 @@ async function run() {
   const file = await findCopy();
   const copy = file && fromText(file.text);
   // A different file means a different Gmail: what we last had in common no longer applies.
-  const base = last && last.fileId === file?.id ? last.items : undefined;
-  const items = copy ? await bringIn(copy, base) : await takeItems();
-  const fileId = copy && sameItems(copy, items) ? file!.id : await saveCopy(toText(items), file?.id);
+  const sameFile = last && last.fileId === file?.id;
+  const base = sameFile ? last.items : undefined;
+  let number = copy ? numberOf(file!.text) : 0;
+  if (sameFile && number < (last.number ?? 0)) {
+    throw new GoogleProblem('Google is still catching up. Nothing was lost. Please try again in a minute.');
+  }
+  const items = await bringIn(copy ?? {}, base);
+  const unchanged = copy && sameItems(copy, items);
+  if (!unchanged) number++;
+  const fileId = unchanged ? file!.id : await saveCopy(toText(items, number), file?.id);
   const email = (await whoIsIt()) || (base && last?.email) || '';
-  await db.sync.put({ id: 'google', fileId, items, email, at: Date.now() });
+  await db.sync.put({ id: 'google', fileId, items: withoutGone(items), email, at: Date.now(), number });
   return { found: copy !== null, payments: countPayments(items) };
 }
 

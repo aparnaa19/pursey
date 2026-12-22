@@ -54,6 +54,8 @@ export interface SyncState {
   items: Items;
   email: string;
   at: number;
+  /** The number of the newest copy this phone has seen. */
+  number?: number;
 }
 
 export const DEFAULT_CATEGORIES: Category[] = [
@@ -72,7 +74,12 @@ export const DEFAULT_CATEGORIES: Category[] = [
 ].map(([id, name], order) => ({ id, name, order }));
 
 // The app's first name. Changing it would leave everyone's saved data behind.
-export const db = new Dexie('my-spending') as Dexie & {
+export const db = new Dexie('my-spending', {
+  // Written to the phone's storage before we say it's saved, in case the phone closes the app.
+  chromeTransactionDurability: 'strict',
+  // Always read what is really saved.
+  cache: 'disabled',
+}) as Dexie & {
   transactions: EntityTable<Transaction, 'id'>;
   categories: EntityTable<Category, 'id'>;
   rules: EntityTable<PayeeRule, 'key'>;

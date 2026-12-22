@@ -122,6 +122,49 @@ it('moves payments to Other if the other phone deleted their category', async ()
   expect((await db.transactions.toArray())[0].categoryId).toBe('other');
 });
 
+it('never deletes payments because Google hands back an older copy', async () => {
+  await cash('first');
+  await syncNow();
+  const older = { ...drive.file! };
+  await cash('second');
+  await syncNow();
+  const newest = { ...drive.file! };
+  drive.file = { ...older };
+  await cash('third');
+  await expect(syncNow()).rejects.toThrow(/catching up/);
+  expect(await notes()).toEqual(['first', 'second', 'third']);
+  expect(await needsSaving()).toBe(true);
+  drive.file = newest;
+  await syncNow();
+  expect(await notes()).toEqual(['first', 'second', 'third']);
+});
+
+it('keeps a payment the copy is missing, unless the copy says it was deleted', async () => {
+  const id = await cash('mine');
+  await syncNow();
+  const copy = JSON.parse(drive.file!.text);
+  delete copy.items[`t:${id}`];
+  drive.file!.text = JSON.stringify(copy);
+  await syncNow();
+  expect(await notes()).toEqual(['mine']);
+  expect(drive.file!.text).toContain('mine');
+});
+
+it('can add something again after deleting it', async () => {
+  const id = await cash('again');
+  await syncNow();
+  const t = (await db.transactions.get(id))!;
+  await deleteTransaction(id);
+  await syncNow();
+  expect(drive.file!.text).not.toContain('again');
+  expect(await needsSaving()).toBe(false);
+  await db.transactions.add(t);
+  await syncNow();
+  await newPhone();
+  await syncNow();
+  expect(await notes()).toEqual(['again']);
+});
+
 it('does not delete anything when she switches to another Gmail', async () => {
   await cash('mine');
   await syncNow();

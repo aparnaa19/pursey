@@ -69,7 +69,8 @@ export function UploadScreen() {
     setReading('');
     setUploaded(done);
     // Home shows what was added. Stay here only when a file needs her attention.
-    if (done.every((r) => 'read' in r && r.added.length + r.already > 0)) replaceWith(paths.home());
+    // If she has already gone somewhere else, leave her there.
+    if (location.hash === paths.upload && done.every((r) => 'read' in r && r.added.length + r.already > 0)) replaceWith(paths.home());
   }
 
   async function undo() {

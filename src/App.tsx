@@ -22,6 +22,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { MoneyScreen } from './screens/MoneyScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { UploadScreen } from './screens/UploadScreen';
+import { Slow } from './Slow';
 import { startAutoSave } from './sync';
 import { TabBar } from './TabBar';
 
@@ -83,6 +84,7 @@ export function App() {
         <p className="opening-name">One moment…</p>
       </main>
     )}
+    {loggedIn === undefined && !returning && !opening && <main className="app"><Slow /></main>}
     {loggedIn && !returning && <div className="app" inert={opening}>
       {route.screen === 'home' && <Home month={route.month} />}
       {route.screen === 'upload' && <UploadScreen />}
@@ -104,6 +106,7 @@ export function App() {
           onDone={(text) => {
             setMessage(text);
             // Changing an entry, or adding from the calendar, returns to where she was.
+            if (!location.hash.startsWith(paths.cash())) return; // She has already gone somewhere else.
             if (route.id || route.date) goBack();
             else goHome();
           }}
