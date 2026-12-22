@@ -175,11 +175,6 @@ it('still knows it needs saving when an upload fails', async () => {
   expect(await needsSaving()).toBe(false);
 });
 
-it('leaves fake test entries out of the copy', async () => {
-  await db.transactions.add({ id: 'demo-1', date: '2026-12-01', amountPaise: 1, kind: 'spend', categoryId: null, payee: 'x', note: '', source: 'bank' });
-  expect(toText(await takeItems())).not.toContain('demo-1');
-});
-
 it('refuses wrong or damaged files without changing anything', async () => {
   await cash('safe');
   const good = JSON.parse(toText(await takeItems()));

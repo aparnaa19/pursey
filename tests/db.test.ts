@@ -64,11 +64,13 @@ it('keeps everything when an older phone gets Miscellaneous', async () => {
   old.version(2).stores({ rules: 'key' });
   await old.table('categories').bulkAdd([{ id: 'gifts', name: 'My gifts', order: 9 }, { id: 'other', name: 'Other', order: 10 }]);
   await old.table('transactions').add({ id: 'x', date: '2026-12-01', amountPaise: 100, kind: 'spend', categoryId: 'gifts', payee: '', note: '', source: 'cash' });
+  await old.table('transactions').add({ id: 'demo-3', date: '2026-12-01', amountPaise: 100, kind: 'spend', categoryId: null, payee: 'Test Rent', note: '', source: 'bank' });
   await old.table('rules').add({ key: 'name:fake', name: 'Fake', categoryId: 'gifts' });
   old.close();
 
   await db.open();
   expect((await db.categories.orderBy('order').toArray()).map((c) => c.name)).toEqual(['My gifts', 'Miscellaneous', 'Other']);
-  expect(await db.transactions.count()).toBe(1);
+  // Her own entry stays; the made-up one from testing goes.
+  expect((await db.transactions.toArray()).map((t) => t.id)).toEqual(['x']);
   expect(await db.rules.count()).toBe(1);
 });

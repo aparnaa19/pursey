@@ -10,14 +10,13 @@ export class BadCopy extends Error {}
 const VERSION = 1;
 const KINDS = ['spend', 'credit', 'refund', 'cashback', 'atm', 'not_spending'];
 const SOURCES = ['cash', 'gpay', 'bank', 'card'];
-const isDemo = (key: string) => key.startsWith('t:demo-');
 
 export async function takeItems(): Promise<Items> {
   const [transactions, categories, rules] = await Promise.all([
     db.transactions.toArray(), db.categories.toArray(), db.rules.toArray(),
   ]);
   const items: Items = { look: { ...getLook() } };
-  for (const t of transactions) if (!isDemo(`t:${t.id}`)) items[`t:${t.id}`] = t;
+  for (const t of transactions) items[`t:${t.id}`] = t;
   for (const c of categories) items[`c:${c.id}`] = c;
   for (const r of rules) items[`r:${r.key}`] = r;
   return items;

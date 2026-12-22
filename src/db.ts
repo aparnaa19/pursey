@@ -91,6 +91,8 @@ db.version(3).upgrade(async (tx) => {
 });
 
 db.version(4).stores({ sync: 'id' });
+// Early versions could add made-up entries for testing. Clear any that are left.
+db.version(5).upgrade((tx) => tx.table('transactions').where('id').startsWith('demo-').delete());
 
 // Runs once, the first time the app is opened on a device.
 db.on('populate', (tx) => {

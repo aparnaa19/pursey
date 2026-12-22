@@ -3,11 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { appLink } from '../device';
 import { REPO_URL } from '../project';
-import { addDemo, removeDemo } from '../demo';
 import { Badge, Icon } from '../Icon';
 import { LogOutSheet } from '../LogOut';
 import { changeLook, FONTS, MODES, THEMES, useLook } from '../look';
-import { monthOf, today } from '../lib/dates';
 import { paths } from '../router';
 import { link } from '../sync';
 
@@ -31,9 +29,6 @@ export function SettingsScreen({ onTryingOver }: { onTryingOver: () => void }) {
   const [shared, setShared] = useState('');
   const [leaving, setLeaving] = useState(false);
   const look = useLook();
-  const goHome = () => {
-    location.hash = paths.home(monthOf(today()));
-  };
 
   return (
     <main className="screen">
@@ -125,18 +120,6 @@ export function SettingsScreen({ onTryingOver }: { onTryingOver: () => void }) {
         <strong className="row-main">Log out</strong>
       </button>
       {leaving && <LogOutSheet onClose={() => setLeaving(false)} onTryingOver={onTryingOver} />}
-
-      {import.meta.env.DEV && (
-        <section className="card">
-          <h2 className="section-title">For testing only</h2>
-          <button className="row" onClick={() => void addDemo().then(goHome)}>
-            Add fake data
-          </button>
-          <button className="row" onClick={() => void removeDemo().then(goHome)}>
-            Remove fake data
-          </button>
-        </section>
-      )}
 
       <p className="soon"><a className="text-link" href="./privacy.html" target="_blank" rel="noreferrer">Privacy</a></p>
     </main>
