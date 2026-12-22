@@ -137,6 +137,11 @@ describe('the same payment in the bank statement', () => {
     await addNew(bank('600000000005', 1300000, 'out'));
     expect(summarise(await all())).toMatchObject({ credited: 0, spent: 0 });
   });
+  it('counts a payment once when one file lists its UPI ID twice', async () => {
+    const twice: Payment[] = [PAYMENTS[0], PAYMENTS[0], PAYMENTS[2]];
+    expect(await add(statement(twice))).toHaveLength(2);
+    expect(await all()).toHaveLength(2);
+  });
   it('keeps both when the ID, amount or direction is different', async () => {
     await add(statement(PAYMENTS));
     expect(await addNew(bank('699999999999'))).toHaveLength(1);

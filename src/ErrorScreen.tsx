@@ -1,10 +1,10 @@
 import { Component, type ReactNode } from 'react';
 
-export class ErrorScreen extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+export class ErrorScreen extends Component<{ children: ReactNode }, { failed: boolean; reason: string }> {
+  state = { failed: false, reason: '' };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, reason: String(error).slice(0, 200) };
   }
 
   render() {
@@ -19,6 +19,7 @@ export class ErrorScreen extends Component<{ children: ReactNode }, { failed: bo
         <button className="button" onClick={() => location.reload()}>
           Try again
         </button>
+        <p className="hint">Reason: {this.state.reason}</p>
       </main>
     );
   }

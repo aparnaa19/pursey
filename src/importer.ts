@@ -83,6 +83,7 @@ export async function addNew(transactions: Transaction[]): Promise<Transaction[]
     const better: Transaction[] = [];
     for (const t of sorted) {
       if (ids.has(t.id)) continue;
+      ids.add(t.id); // One file can also list the same UPI payment twice.
       const same = find(upiPayment(t));
       const otherSide = find(upiPayment(t, 'other-side'));
       if (!same && otherSide) {
