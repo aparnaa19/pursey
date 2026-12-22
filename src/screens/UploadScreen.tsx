@@ -19,7 +19,6 @@ type FileResult =
 
 const PROBLEMS = {
   'no-text': 'This looks like a photo or scan, so I can’t read it. Please use the PDF downloaded from the bank.',
-  gpay: 'This is a Google Pay statement. I’ll be able to read those soon.',
   'no-table': 'I couldn’t find the list of payments in this file.',
 };
 
@@ -94,8 +93,8 @@ export function UploadScreen() {
       {results.length === 0 && (
         <div className="blank">
           <Purse mood={reading ? 'sleepy' : 'happy'} />
-          <h2>{reading ? 'Reading…' : 'Add a bank statement'}</h2>
-          <p>{reading || 'Choose the PDF you downloaded from your bank.'}</p>
+          <h2>{reading ? 'Reading…' : 'Add a statement'}</h2>
+          <p>{reading || 'Choose the PDF from your bank or Google Pay.'}</p>
         </div>
       )}
       {results.map((result, i) => (
@@ -152,6 +151,7 @@ function ResultCard({ result }: { result: FileResult }) {
     );
   }
   const { read, added, already } = result;
+  const gpay = read.rows.some((r) => r.gpay);
   return (
     <section className="card result">
       <h2>{result.name}</h2>
@@ -169,10 +169,11 @@ function ResultCard({ result }: { result: FileResult }) {
           <dt>couldn’t read</dt>
         </div>
       </dl>
-      {read.balance === 'matches' && <p className="good">✓ Adds up with the balance in the statement</p>}
+      {read.balance === 'matches' && <p className="good">✓ Adds up with the {gpay ? 'totals' : 'balance'} in the statement</p>}
       {read.balance === 'differs' && (
-        <p>These don’t fully add up with the balance in the statement, so please check them.</p>
+        <p>These don’t fully add up with the {gpay ? 'totals' : 'balance'} in the statement, so please check them.</p>
       )}
+      {read.failed > 0 && <p>Left out {read.failed} failed {read.failed === 1 ? 'payment' : 'payments'}, because no money moved.</p>}
       {read.isDollars && <p>This statement is in US dollars. The amounts are shown with ₹ and not converted.</p>}
       {read.unreadable.length > 0 && (
         <details>

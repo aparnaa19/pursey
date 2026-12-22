@@ -24,8 +24,9 @@ export async function categorise(transactions: Transaction[]): Promise<Transacti
 export async function refreshSaved(): Promise<void> {
   await db.transaction('rw', db.transactions, db.rules, db.categories, async () => {
     const saved = (await db.transactions.toArray())
-      .filter((t) => t.source === 'bank' || t.source === 'card')
-      .map((t) => ({ t, next: { ...t, payee: t.note ? payeeFrom(t.note) : t.payee } }));
+      .filter((t) => t.source !== 'cash')
+      // Google Pay's names are already clear; the bank's are read out of its wording.
+      .map((t) => ({ t, next: { ...t, payee: t.note && t.source !== 'gpay' ? payeeFrom(t.note) : t.payee } }));
     // When the app gets better at reading a name, her choice must follow the new name.
     for (const { t, next } of saved) {
       const old = payeeKey(t) !== payeeKey(next) && (await db.rules.get(payeeKey(t)));

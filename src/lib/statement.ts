@@ -1,15 +1,7 @@
 // Reads the payments out of a bank statement's text. It finds the columns by their headings,
 // so it is not tied to one bank, and uses the running balance to check what it read.
-import { isRealDate, today } from './dates';
-
-/** A piece of text and where it sits. y grows downwards. */
-export interface TextItem {
-  page: number;
-  x: number;
-  y: number;
-  width: number;
-  text: string;
-}
+import { readGpay, type GpayDetails } from './gpay';
+import { MONTH, readDate, resolve, textOf, toLines, type Line, type RawDate, type TextItem, type Word } from './lines';
 
 export interface StatementRow {
   date: string;
@@ -17,10 +9,12 @@ export interface StatementRow {
   amountPaise: number;
   description: string;
   balancePaise: number | null;
+  /** Only for rows from a Google Pay statement. */
+  gpay?: GpayDetails;
 }
 
 export type StatementResult =
-  | { ok: false; reason: 'no-text' | 'gpay' | 'no-table' }
+  | { ok: false; reason: 'no-text' | 'no-table' }
   | {
       ok: true;
       rows: StatementRow[];
@@ -29,15 +23,14 @@ export type StatementResult =
       /** The file is in US dollars. The app itself only knows rupees. */
       isDollars: boolean;
       isCard: boolean;
-      /** Whether the amounts add up with the balances printed in the file. */
+      /** Payments that failed, so no money moved. Left out on purpose. */
+      failed: number;
+      /** Whether the amounts add up with the balances or totals printed in the file. */
       balance: 'matches' | 'differs' | 'unknown';
     };
 
 type Role = 'date' | 'description' | 'ref' | 'out' | 'in' | 'amount' | 'balance';
 interface Column { role: Role; from: number; to: number }
-interface Word { x: number; to: number; text: string }
-interface Line { page: number; y: number; words: Word[] }
-interface RawDate { a: number; b: number; year: number | null; monthKnown: boolean }
 interface Draft {
   date: RawDate;
   amount: number | null;
@@ -49,8 +42,6 @@ interface Draft {
   raw: string;
 }
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*';
 const HEADINGS: [Role, RegExp][] = [
   ['date', /^date$/],
   ['description', /^(description|particulars?|narration|remarks|details)$/],
@@ -64,29 +55,6 @@ const MONEY: Role[] = ['out', 'in', 'amount', 'balance'];
 const AMOUNT = /^([-+−(]?)(?:₹|rs\.?|inr|\$)?([-−]?)(\d[\d,]*\.\d{2})(\)?)([-−]?)\(?(cr|dr)?\)?\.?$/i;
 const CR_DR = /^\(?(cr|dr)\)?\.?$/i;
 const EDGE_OF_TABLE = /\b(beginning|opening|ending|closing) balance\b|\b(balance )?(brought|carried) forward\b|\bb\/f\b|\bc\/f\b|^(grand |sub)?total\b|^page \d|\bpage \d+ of \d+/i;
-
-function toLines(items: TextItem[]): Line[] {
-  const words = items
-    .filter((i) => i.text.trim() && !/^\*(start|end)\*/.test(i.text))
-    .flatMap((i) => {
-      const each = i.width / i.text.length;
-      return [...i.text.matchAll(/\S+/g)].map((m) => ({
-        page: i.page, y: i.y, x: i.x + m.index * each, to: i.x + (m.index + m[0].length) * each, text: m[0],
-      }));
-    })
-    .sort((a, b) => a.page - b.page || a.y - b.y);
-
-  const lines: Line[] = [];
-  for (const { page, y, ...word } of words) {
-    const line = lines.at(-1);
-    if (line && line.page === page && y - line.y <= 2.5) line.words.push(word);
-    else lines.push({ page, y, words: [word] });
-  }
-  for (const line of lines) line.words.sort((a, b) => a.x - b.x);
-  return lines;
-}
-
-const textOf = (words: Word[]) => words.map((w) => w.text).join(' ');
 
 function findColumns(lines: Line[], at: number): Column[] | null {
   const main = lines[at];
@@ -113,21 +81,6 @@ function findColumns(lines: Line[], at: number): Column[] | null {
   const onMain = main.words.some((w) => /^date$/i.test(w.text.replace(/[^a-z]/gi, '')));
   const money = useful.filter((c) => MONEY.includes(c.role) && c.role !== 'balance');
   return onMain && has('date') && has('description') && money.length > 0 ? useful : null;
-}
-
-function readDate(words: Word[], at: number): { date: RawDate; used: number } | null {
-  for (let used = 3; used >= 1; used--) {
-    const text = words.slice(at, at + used).map((w) => w.text).join(' ').toLowerCase();
-    if (words.length < at + used) continue;
-    const year = (y?: string) => (y ? Number(y.length === 2 ? `20${y}` : y) : null);
-    let m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?$/.exec(text);
-    if (m) return { date: { a: +m[1], b: +m[2], year: year(m[3]), monthKnown: false }, used };
-    m = new RegExp(`^(\\d{1,2})[ /-]?${MONTH}[ ,/-]*(\\d{4}|\\d{2})?$`).exec(text);
-    if (m) return { date: { a: +m[1], b: MONTHS.indexOf(m[2]) + 1, year: year(m[3]), monthKnown: true }, used };
-    m = new RegExp(`^${MONTH} (\\d{1,2})(?:, ?| )?(\\d{4})?$`).exec(text);
-    if (m) return { date: { a: +m[2], b: MONTHS.indexOf(m[1]) + 1, year: year(m[3]), monthKnown: true }, used };
-  }
-  return null;
 }
 
 function readAmount(text: string): { paise: number; sign: 'minus' | 'cr' | 'dr' | null } | null {
@@ -159,24 +112,13 @@ function findPeriod(text: string): { from: string; to: string } | null {
   return null;
 }
 
-function resolve(d: RawDate, dayFirst: boolean, period: { from: string; to: string } | null): string | null {
-  const [day, month] = d.monthKnown || dayFirst ? [d.a, d.b] : [d.b, d.a];
-  const make = (y: number) => {
-    const date = `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    return isRealDate(date) ? date : null;
-  };
-  if (d.year) return make(d.year);
-  // No year printed: use the statement's period, or else the latest date that has already happened.
-  const last = period?.to ?? today();
-  const year = Number(last.slice(0, 4));
-  return [make(year), make(year - 1)].find((date) => date !== null && date <= last) ?? null;
-}
-
 export function readStatement(items: TextItem[]): StatementResult {
   const lines = toLines(items);
   const everything = lines.map((l) => textOf(l.words)).join('\n');
   if (everything.replace(/\s/g, '').length < 40) return { ok: false, reason: 'no-text' };
-  if (/upi transaction id/i.test(everything) && /google pay/i.test(everything)) return { ok: false, reason: 'gpay' };
+
+  const gpay = readGpay(lines);
+  if (gpay) return { ok: true, isDollars: false, isCard: false, ...gpay };
 
   const { drafts, opening, found } = collectRows(lines);
   if (!found) return { ok: false, reason: 'no-table' };
@@ -197,7 +139,7 @@ export function readStatement(items: TextItem[]): StatementResult {
       rows.push({ date, direction, amountPaise: d.amount, description, balancePaise: d.balance });
     } else unreadable.push(d.raw);
   });
-  return { ok: true, rows, unreadable, isDollars, isCard, balance };
+  return { ok: true, rows, unreadable, isDollars, isCard, failed: 0, balance };
 }
 
 function collectRows(lines: Line[]) {

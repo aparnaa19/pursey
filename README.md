@@ -12,10 +12,11 @@ I started it for a friend who wanted something simple and nice to look at, not a
 
 ## What it does
 
-- **Reads bank and card statements (PDF).** It finds the columns by their headings, so it isn't tied to one bank, and checks its reading against the running balance when there is one. Locked PDFs work too.
+- **Reads bank, card and Google Pay statements (PDF).** For banks, it finds the columns by their headings, so it isn't tied to one bank, and checks its reading against the running balance when there is one. Locked PDFs work too.
 - **Sorts your spending.** It knows many Indian and US shops. For the rest it asks once and remembers.
 - **Shows credited, saved and spent** as separate graphs. Tap one to see what's behind it.
 - **Answers questions** such as "Did I get the refund for my 25th November purchase?" This is plain code, not an AI service, so your question stays on the phone.
+- **Counts each UPI payment once,** even when it is in both your Google Pay and bank statements.
 - **Tracks cash**, refunds and cashback.
 - **Moves with you.** Log in with Google on a new phone and everything comes back.
 - **Works without internet** and installs on iPhone and Android from the browser.
@@ -40,7 +41,7 @@ You don't have to take my word for it:
 
 ## What isn't done yet
 
-- Google Pay PDFs and Excel or CSV statements
+- Excel and CSV statements
 - Testing on more real statements. So far it has read one real bank's layout and several made-up ones, including an Indian-style one.
 - Adding cash by voice
 

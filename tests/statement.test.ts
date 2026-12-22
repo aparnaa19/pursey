@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { toTransactions } from '../src/importer';
 import { kindFrom, payeeFrom } from '../src/lib/payee';
-import { readStatement, type TextItem } from '../src/lib/statement';
+import type { TextItem } from '../src/lib/lines';
+import { readStatement } from '../src/lib/statement';
 
 /** [y, x, text] with letters 5 wide, which is close to a real statement. */
 const page = (cells: [number, number, string][], n = 1): TextItem[] =>

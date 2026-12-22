@@ -51,8 +51,15 @@ export function payeeFrom(description: string): string {
     .split(' ')
     .filter((w, i, all) => !(NOT_A_NAME.test(w) && all.slice(0, i).every((before) => NOT_A_NAME.test(before))))
     .join(' ');
-  return clean === clean.toUpperCase() ? clean.toLowerCase().replace(/(^|[\s\-(.&])[a-z]/g, (c) => c.toUpperCase()) : clean;
+  return easyToRead(clean);
 }
+
+const easyToRead = (name: string) =>
+  name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s\-(.&])[a-z]/g, (c) => c.toUpperCase()) : name;
+
+/** Google Pay prints just the name: "SOME SHOP PRIVATE LIMITED" -> "Some Shop". */
+export const gpayName = (name: string) =>
+  easyToRead(name.replace(/\s+/g, ' ').trim().replace(/(?<=\S)[ ,]+(?:(?:private|pvt)\.? )?(?:limited|ltd|llp)\.?$/i, ''));
 
 /** Only clear wording counts. Everything else stays ordinary spending or money credited. */
 export function kindFrom(description: string, direction: 'in' | 'out', isCard: boolean): TransactionKind {

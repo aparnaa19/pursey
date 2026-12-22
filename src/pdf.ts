@@ -1,6 +1,6 @@
 // Opens a PDF on the phone and returns its text with positions. The PDF library is large,
 // so it is loaded only when a file is chosen.
-import type { TextItem } from './lib/statement';
+import type { TextItem } from './lib/lines';
 
 export class PasswordCancelled extends Error {}
 

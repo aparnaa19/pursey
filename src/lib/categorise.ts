@@ -113,6 +113,12 @@ export function ownCategory(t: Transaction, categories: Category[]): string | nu
 /** The category this payee clearly belongs to, or null. A person's name never matches anything. */
 export const knownCategory = (t: Transaction): string | null => known(t)?.id ?? null;
 
+// Shops with no category of their own, because they sell almost anything.
+const SELLS_ANYTHING = /\b(?:amazon|flipkart|meesho|snapdeal|tata cliq|reliance retail)\b/i;
+
+/** Money back from a shop is a refund. From anyone else it is simply money received. */
+export const isShop = (name: string) => SELLS_ANYTHING.test(name) || BRAND_LIST.some(([phrase]) => spaced(name).includes(phrase));
+
 function known(t: Transaction): { phrase: string; id: string } | null {
   const name = spaced(t.payee);
   // Bank wording around a card purchase can hide the shop name, so look there too. UPI notes
