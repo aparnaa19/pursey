@@ -6,6 +6,7 @@
   --blush: #ffdfe7;
   --rose: #f0779a;
   --saved: #8fd3b4;
+  --in: #1c7450;
   --credited: #9cc3f0;
   --over: #f2a54a;
   --page: oklch(0.98 calc(0.013 * var(--k)) var(--h));
@@ -29,6 +30,7 @@
 [data-theme='sky'] { --h: 245; --k: 0.75; --blush: #d8eafb; --rose: #6aaee6; --saved: #ffd27a; --credited: #b9a3e6; }
 
 [data-mode='dark'] {
+  --in: #8fdcb9;
   color-scheme: dark;
   --page: oklch(0.2 0.018 var(--h));
   --blush: oklch(0.29 0.04 var(--h));
@@ -668,3 +670,15 @@ button.card-button:active { background: var(--fill); }
 .tab-icon { position: relative; }
 .dot { position: absolute; top: 2px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--rose); border: 2px solid var(--surface); }
 .sheet .tiles + .tiles { margin-top: 14px; }
+
+/* Which way the money went */
+.way { flex: none; text-align: right; }
+.way small { display: block; }
+.way-in strong, .way-in small { color: var(--in); }
+.sheet-body > .choose-name { margin-bottom: 4px; }
+.choose-way { margin-bottom: 14px; text-align: center; color: var(--ink-soft); }
+.choose-way strong { color: var(--ink); }
+.choose-way.way-in strong { color: var(--in); }
+.choose-dates { margin: -6px 16px 14px; font-size: 0.88rem; color: var(--ink-soft); }
+.choose-dates li { display: flex; justify-content: space-between; padding: 2px 0; }
+.category-total .both-ways { font-size: 1.05rem; line-height: 1.35; }

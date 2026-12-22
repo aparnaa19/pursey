@@ -5,13 +5,13 @@ import { undecided } from '../choices';
 import { ChooseSheet } from '../ChooseSheet';
 import type { Transaction } from '../db';
 import { CategoryIcon, Icon } from '../Icon';
-import { formatPaise } from '../lib/money';
 import { Purse } from '../Purse';
 import { goBack } from '../router';
+import { Way } from '../Way';
 
 export function ChooseScreen() {
   const groups = useLiveQuery(undecided);
-  const [open, setOpen] = useState<Transaction | null>(null);
+  const [open, setOpen] = useState<Transaction[] | null>(null);
   if (!groups) return null;
 
   return (
@@ -30,11 +30,11 @@ export function ChooseScreen() {
         </div>
       ) : (
         <>
-          <p className="choose-hint">Tap a name and pick a category. I’ll remember it for next time.</p>
+          <p className="choose-hint">This is money you paid. Tap a name and pick a category. I’ll remember it for next time.</p>
           <ul className="card">
             {groups.map(({ key, payments, totalPaise }) => (
               <li key={key}>
-                <button className="row" onClick={() => setOpen(payments[0])}>
+                <button className="row" onClick={() => setOpen(payments)}>
                   <CategoryIcon id={null} />
                   <span className="row-main row-line">
                     <span>
@@ -43,7 +43,7 @@ export function ChooseScreen() {
                         {payments.length} payment{payments.length === 1 ? '' : 's'}
                       </small>
                     </span>
-                    <strong>{formatPaise(totalPaise)}</strong>
+                    <Way t={payments[0]} paise={totalPaise} />
                   </span>
                   <Icon path={mdiChevronRight} />
                 </button>
@@ -52,7 +52,7 @@ export function ChooseScreen() {
           </ul>
         </>
       )}
-      {open && <ChooseSheet payment={open} allowOne={false} onClose={() => setOpen(null)} />}
+      {open && <ChooseSheet payment={open[0]} group={open} allowOne={false} onClose={() => setOpen(null)} />}
     </main>
   );
 }

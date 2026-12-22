@@ -5,7 +5,7 @@ import { addCategory, changeCategory, deleteCategory } from '../src/categories';
 import { chooseCategory, refreshSaved, undecided } from '../src/choices';
 import { db, type Transaction } from '../src/db';
 import { addNew, toTransactions } from '../src/importer';
-import { knownCategory } from '../src/lib/categorise';
+import { isMoneyIn, knownCategory } from '../src/lib/categorise';
 import { payeeFrom } from '../src/lib/payee';
 
 const row = (description: string, rupees = 100, date = '2026-06-05') => ({
@@ -204,4 +204,13 @@ describe('her choices', () => {
     expect((await add(got('UPI/422222222224/CR/FAKE STORE REFUND/SBI', 9)))[0].kind).toBe('credit');
     expect((await db.transactions.get(a.id))?.kind).toBe('spend');
   });
+});
+
+it('always knows whether money came in or went out, even after it is moved', () => {
+  const [paid] = toTransactions([row('UPI/411111111111/DR/TEST PERSON/HDFC/x@okfake')], false);
+  const [got] = toTransactions([{ ...row('UPI/411111111112/CR/TEST PERSON/HDFC/x@okfake'), direction: 'in' }], false);
+  const cash = { ...paid, id: 'abc', source: 'cash' as const };
+  expect([paid, { ...paid, kind: 'not_spending' as const }, got, { ...got, kind: 'not_spending' as const }, { ...got, kind: 'spend' as const }].map(isMoneyIn))
+    .toEqual([false, false, true, true, true]);
+  expect([cash, { ...cash, kind: 'credit' as const }].map(isMoneyIn)).toEqual([false, true]);
 });

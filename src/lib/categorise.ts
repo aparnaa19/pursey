@@ -72,7 +72,10 @@ export const CHOICES = { credit: '=credit', refund: '=refund', cashback: '=cashb
 export const isKindChoice = (choice: string) => choice.startsWith('=');
 
 /** The id keeps the direction: "bank|date|in|…" and "gpay|number|in|…". */
-export const isMoneyIn = (t: Transaction) => /\|(in|out)\|/.exec(t.id)?.[1] === 'in';
+export function isMoneyIn(t: Transaction): boolean {
+  const way = t.source === 'cash' ? undefined : /\|(in|out)\|/.exec(t.id)?.[1];
+  return way ? way === 'in' : t.kind === 'credit' || t.kind === 'refund' || t.kind === 'cashback';
+}
 
 export const choiceOf = (t: Transaction): string | null =>
   t.kind === 'spend' ? t.categoryId : t.kind === 'atm' ? null : CHOICES[t.kind];
