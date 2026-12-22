@@ -7,6 +7,7 @@ import { googleReady, GoogleProblem, signIn, signOut, type Returned } from './go
 import { sameItems } from './lib/merge';
 import { setLook, DEFAULT_LOOK } from './look';
 import { link, needsSaving, syncNow } from './sync';
+import { setUploaded } from './uploaded';
 
 // Only while Google isn't set up: lets us try the app without logging in.
 const TRYING = 'without-google';
@@ -64,12 +65,13 @@ export async function logOut(): Promise<void> {
   await syncNow();
   // Something may have been added while the first save was running.
   if (await needsSaving()) await syncNow();
-  await db.transaction('rw', db.transactions, db.categories, db.rules, db.sync, async () => {
+  await db.transaction('rw', db.transactions, db.categories, db.rules, db.files, db.sync, async () => {
     const saved = await db.sync.get('google');
     if (!saved || !sameItems(saved.items, await takeItems())) throw new GoogleProblem('Something just changed. Please try again.');
-    await Promise.all([db.transactions.clear(), db.categories.clear(), db.rules.clear(), db.sync.clear()]);
+    await Promise.all([db.transactions.clear(), db.categories.clear(), db.rules.clear(), db.files.clear(), db.sync.clear()]);
     await db.categories.bulkAdd(DEFAULT_CATEGORIES);
   });
+  setUploaded([]);
   setLook(DEFAULT_LOOK);
   signOut();
 }

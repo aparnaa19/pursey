@@ -18,6 +18,7 @@ I started it for a friend who wanted something simple and nice to look at, not a
 - **Answers questions** such as "Did I get the refund for my 25th November purchase?" This is plain code, not an AI service, so your question stays on the phone.
 - **Counts each UPI payment once,** even when it is in both your Google Pay and bank statements.
 - **Tracks cash**, refunds and cashback.
+- **Lists the files you uploaded.** Delete one and its payments go too, except any that another file also has.
 - **Shows ₹ or $.** Reads rupee and US dollar statements and shows everything in the one you choose, at a rate you can change.
 - **Moves with you.** Log in with Google on a new phone and everything comes back.
 - **Works without internet** and installs on iPhone and Android from the browser.
@@ -26,7 +27,7 @@ I started it for a friend who wanted something simple and nice to look at, not a
 
 | | |
 |---|---|
-| Your statement PDF | Read on your device, then forgotten. Never uploaded. |
+| Your statement PDF | Read on your device, then forgotten. Never uploaded. Only its file name is kept, so you can delete what came from it. |
 | PDF password | Used once in memory. Never saved. |
 | Your payments and categories | In your browser's storage (IndexedDB) on your device |
 | Backup | One file in **your own** Google Drive, in a folder only this app can open |

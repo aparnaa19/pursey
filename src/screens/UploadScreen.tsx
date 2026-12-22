@@ -1,11 +1,12 @@
 import { useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
-import { addNew, markDollars, toTransactions, undoAdd } from '../importer';
+import { addFile, toTransactions, undoUpload } from '../importer';
 import { dateLabel } from '../lib/dates';
 import { formatPaise, USUAL_RATE } from '../lib/money';
 import { readStatement } from '../lib/statement';
 import { KINDS } from '../kinds';
+import { FileList } from '../FileList';
 import { useLook } from '../look';
 import { PaymentRow } from '../PaymentRow';
 import { categoryName } from './Home';
@@ -46,9 +47,8 @@ export function UploadScreen() {
       const read = readStatement(items);
       if (!read.ok) return { name, problem: PROBLEMS[read.reason] };
       const transactions = toTransactions(read.rows, read.isCard, read.isDollars);
-      const corrected = await markDollars(transactions);
-      const added = await addNew(transactions);
-      return { name, read, added, already: transactions.length - added.length, corrected };
+      const upload = await addFile(name, transactions);
+      return { name, read, ...upload, already: transactions.length - upload.added.length };
     } catch (error) {
       return {
         name,
@@ -78,7 +78,7 @@ export function UploadScreen() {
   }
 
   async function undo() {
-    await undoAdd(results.flatMap((r) => ('added' in r ? r.added.map((t) => t.id) : [])));
+    await undoUpload(results.filter((r) => 'added' in r));
     setUploaded([]);
   }
 
@@ -123,6 +123,8 @@ export function UploadScreen() {
           {results.length === 0 && <p className="soon">Files are read on this phone and never sent anywhere.</p>}
         </div>
       )}
+
+      {!reading && <FileList />}
 
       {locked && <PasswordSheet key={String(locked.wasWrong)} {...locked} />}
     </main>

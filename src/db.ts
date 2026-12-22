@@ -49,6 +49,17 @@ export interface Category {
   colour?: string;
 }
 
+/** A file she uploaded. The PDF itself isn't kept, only its name and which payments are in it. */
+export interface UploadedFile {
+  /** Worked out from the payments, so the same file again is the same entry. */
+  id: string;
+  name: string;
+  /** When it was uploaded. */
+  at: number;
+  /** Payments in this file. Another file can have some of them too. */
+  ids: string[];
+}
+
 /** The Google backup: what the phone and the copy had in common when they last matched. */
 export interface SyncState {
   id: 'google';
@@ -86,6 +97,7 @@ export const db = new Dexie('my-spending', {
   categories: EntityTable<Category, 'id'>;
   rules: EntityTable<PayeeRule, 'key'>;
   sync: EntityTable<SyncState, 'id'>;
+  files: EntityTable<UploadedFile, 'id'>;
 };
 
 db.version(1).stores({
@@ -102,6 +114,8 @@ db.version(3).upgrade(async (tx) => {
 db.version(4).stores({ sync: 'id' });
 // Early versions could add made-up entries for testing. Clear any that are left.
 db.version(5).upgrade((tx) => tx.table('transactions').where('id').startsWith('demo-').delete());
+
+db.version(6).stores({ files: 'id' });
 
 // Runs once, the first time the app is opened on a device.
 db.on('populate', (tx) => {

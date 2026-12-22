@@ -1,7 +1,7 @@
 import { categorise } from './choices';
 import { isMoneyIn, isShop } from './lib/categorise';
 import type { GpayDetails } from './lib/gpay';
-import { db, type Transaction, type TransactionKind } from './db';
+import { db, type Transaction, type TransactionKind, type UploadedFile } from './db';
 import { gpayName, kindFrom, payeeFrom } from './lib/payee';
 import type { StatementRow } from './lib/statement';
 
@@ -31,6 +31,14 @@ export function toTransactions(rows: StatementRow[], isCard: boolean, isDollars 
   });
 }
 
+const SELF = 'Self transfer to ';
+
+const gpayKind = (name: string, received: boolean): TransactionKind =>
+  !received ? 'spend'
+  : /cash ?back|google pay|\brewards?\b/i.test(name) ? 'cashback'
+  : isShop(name) ? 'refund'
+  : 'credit';
+
 function fromGpay(row: StatementRow, { type, payee, ref, time, account }: GpayDetails, seen: Map<string, number>): Transaction {
   let id = `gpay|${ref}|${row.direction}|${row.amountPaise}`;
   if (!ref) {
@@ -40,19 +48,14 @@ function fromGpay(row: StatementRow, { type, payee, ref, time, account }: GpayDe
     id = `${key}|${copy}`;
   }
   const name = gpayName(payee);
-  const kind: TransactionKind =
-    type === 'self' ? 'not_spending'
-    : type === 'paid' ? 'spend'
-    : /cash ?back|google pay|\brewards?\b/i.test(name) ? 'cashback'
-    : isShop(name) ? 'refund'
-    : 'credit';
+  const kind = type === 'self' ? 'not_spending' : gpayKind(name, type !== 'paid');
   return {
     id,
     date: row.date,
     amountPaise: row.amountPaise,
     kind,
     categoryId: null,
-    payee: type === 'self' ? `Self transfer to ${name}` : kind === 'refund' ? `${name} refund` : name,
+    payee: type === 'self' ? SELF + name : kind === 'refund' ? `${name} refund` : name,
     // Starts with UPI, like the bank's own wording.
     note: ['UPI', ref, account].filter(Boolean).join(' '),
     source: 'gpay',
@@ -107,6 +110,86 @@ export async function markDollars(transactions: Transaction[]): Promise<number> 
   return db.transactions.where('id').anyOf(ids).filter((t) => t.currency !== 'usd').modify({ currency: 'usd' });
 }
 
-export async function undoAdd(ids: string[]): Promise<void> {
+export interface Upload {
+  /** What this file added. */
+  added: Transaction[];
+  /** How many were saved as rupees by an earlier version and are now dollars. */
+  corrected: number;
+  /** Its entry in the list of files. Empty when there was nothing in it to add. */
+  fileId: string;
+  /** False when the same file was already in the list. */
+  newFile: boolean;
+}
+
+const everything = [db.transactions, db.files, db.rules, db.categories];
+
+/** Adds a file's payments and remembers which file they came from. */
+export function addFile(name: string, transactions: Transaction[]): Promise<Upload> {
+  return db.transaction('rw', everything, async () => {
+    const corrected = await markDollars(transactions);
+    const added = await addNew(transactions);
+    if (transactions.length === 0) return { added, corrected, fileId: '', newFile: false };
+    // A payment may already have been saved from another file, under that file's id.
+    const saved = await db.transactions.toArray();
+    const known = new Set(saved.map((t) => t.id));
+    const byPayment = new Map(saved.filter((t) => t.source !== 'cash').map((t) => [upiPayment(t), t.id]));
+    const ids = [...new Set(transactions.map((t) => (known.has(t.id) ? t.id : byPayment.get(upiPayment(t))!)))];
+    // From the file's own rows: a bank file and a Google Pay file can hold the same payments and still be two files.
+    const fileId = shortCode(transactions.map((t) => t.id).sort().join('\n'));
+    const newFile = !(await db.files.get(fileId));
+    await db.files.put({ id: fileId, name, at: Date.now(), ids });
+    return { added, corrected, fileId, newFile };
+  });
+}
+
+/** Takes back what an upload just did. */
+export function undoUpload(uploads: Pick<Upload, 'added' | 'fileId' | 'newFile'>[]): Promise<void> {
+  return db.transaction('rw', everything, async () => {
+    await removePayments(uploads.flatMap((u) => u.added.map((t) => t.id)));
+    await db.files.bulkDelete(uploads.filter((u) => u.newFile).map((u) => u.fileId));
+  });
+}
+
+/** Payments that only this file has. The others stay when it is deleted. */
+export function onlyIn(file: UploadedFile, files: UploadedFile[]): string[] {
+  const elsewhere = new Set(files.filter((f) => f.id !== file.id).flatMap((f) => f.ids));
+  return file.ids.filter((id) => !elsewhere.has(id));
+}
+
+/** Deletes a file and the payments that came only from it. Says how many payments went. */
+export function deleteFile(id: string): Promise<number> {
+  return db.transaction('rw', everything, async () => {
+    const files = await db.files.toArray();
+    const file = files.find((f) => f.id === id);
+    if (!file) return 0;
+    await db.files.delete(id);
+    return removePayments(onlyIn(file, files));
+  });
+}
+
+async function removePayments(ids: string[]): Promise<number> {
+  const gone = (await db.transactions.bulkGet(ids)).filter((t) => t !== undefined);
   await db.transactions.bulkDelete(ids);
+  // A payment whose other half was in this file was taken for a self transfer. Now it is an ordinary payment again.
+  const halves = new Set(gone.map((t) => upiPayment(t, 'other-side')).filter((key) => key !== null));
+  if (halves.size > 0) {
+    const left = await db.transactions.filter((t) => t.single === true && t.kind === 'not_spending' && halves.has(upiPayment(t) ?? '')).toArray();
+    await db.transactions.bulkPut(await categorise(left.map(({ single: _, ...t }) => ({ ...t, kind: firstKind(t) }))));
+  }
+  return gone.length;
+}
+
+function firstKind(t: Transaction): TransactionKind {
+  if (t.source !== 'gpay') return kindFrom(t.note, isMoneyIn(t) ? 'in' : 'out', t.source === 'card');
+  return t.payee.startsWith(SELF) ? 'not_spending' : gpayKind(t.payee, isMoneyIn(t));
+}
+
+/** The same text always gives the same code. */
+function shortCode(text: string): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) {
+    a = Math.imul(a ^ text.charCodeAt(i), 2654435761);
+    b = Math.imul(b ^ text.charCodeAt(i), 1597334677);
+  }
+  return [a, b].map((n) => (n >>> 0).toString(36)).join('-');
 }

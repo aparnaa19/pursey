@@ -18,6 +18,7 @@ import { CategoriesScreen } from './screens/CategoriesScreen';
 import { CurrencyScreen } from './screens/CurrencyScreen';
 import { CategoryScreen } from './screens/CategoryScreen';
 import { ChooseScreen } from './screens/ChooseScreen';
+import { FileScreen } from './screens/FileScreen';
 import { Home } from './screens/Home';
 import { InstallScreen } from './screens/InstallScreen';
 import { LoginScreen } from './screens/LoginScreen';
@@ -105,6 +106,16 @@ export function App() {
       {route.screen === 'backup' && <BackupScreen />}
       {route.screen === 'appearance' && <AppearanceScreen />}
       {route.screen === 'currency' && <CurrencyScreen />}
+      {route.screen === 'file' && (
+        <FileScreen
+          key={route.id}
+          id={route.id}
+          onDeleted={(text) => {
+            setMessage(text);
+            if (location.hash === paths.file(route.id)) goBack();
+          }}
+        />
+      )}
       {route.screen === 'kind' && <KindScreen month={route.month} kind={route.kind} />}
       {route.screen === 'choose' && <ChooseScreen key={money} />}
       {route.screen === 'calendar' && <CalendarScreen key={money} month={route.month} day={route.day} />}

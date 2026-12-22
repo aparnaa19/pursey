@@ -63,6 +63,7 @@ export async function refreshSaved(): Promise<void> {
 export async function chooseCategory(t: Transaction, choice: string, scope: 'all' | 'one'): Promise<void> {
   await db.transaction('rw', db.transactions, db.rules, db.categories, async () => {
     if (scope === 'one') {
+      if (!(await db.transactions.get(t.id))) return; // Deleted in the meantime.
       await db.transactions.put({ ...decide(t, choice), single: true });
       return;
     }
