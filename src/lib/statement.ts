@@ -20,7 +20,7 @@ export type StatementResult =
       rows: StatementRow[];
       /** Lines that look like payments but could not be understood. Never dropped silently. */
       unreadable: string[];
-      /** The file is in US dollars. The app itself only knows rupees. */
+      /** The file is in US dollars, not rupees. */
       isDollars: boolean;
       isCard: boolean;
       /** Payments that failed, so no money moved. Left out on purpose. */
@@ -123,7 +123,7 @@ export function readStatement(items: TextItem[]): StatementResult {
   const { drafts, opening, found } = collectRows(lines);
   if (!found) return { ok: false, reason: 'no-table' };
 
-  const isDollars = /\$\s?\d/.test(everything) && !/₹|\binr\b|\brs\b/i.test(everything);
+  const isDollars = /\$\s?\d/.test(everything) && !/₹|\binr\b|\brs\b|\brs\.?\s?\d|\brupees?\b|\bifsc\b|\bupi\b|\bneft\b/i.test(everything);
   const isCard = /minimum (amount|payment) due|credit card statement|payment due date/i.test(everything);
   const period = findPeriod(everything);
   const dayFirst = isDayFirst(drafts, period, !isDollars);

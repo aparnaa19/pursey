@@ -1,4 +1,4 @@
-import { mdiChevronRight, mdiCloudUploadOutline, mdiLogout, mdiPalette, mdiShape, mdiShareVariant, mdiStar } from '@mdi/js';
+import { mdiChevronRight, mdiCloudUploadOutline, mdiCurrencyUsd, mdiLogout, mdiPalette, mdiShape, mdiShareVariant, mdiStar } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { BackupReminder } from '../BackupReminder';
@@ -6,6 +6,7 @@ import { appLink } from '../device';
 import { REPO_URL } from '../project';
 import { Badge, Icon } from '../Icon';
 import { LogOutSheet } from '../LogOut';
+import { useLook } from '../look';
 import { paths } from '../router';
 import { link } from '../sync';
 
@@ -26,6 +27,7 @@ async function shareApp(): Promise<string> {
 
 export function SettingsScreen({ onTryingOver }: { onTryingOver: () => void }) {
   const account = useLiveQuery(link);
+  const { currency } = useLook();
   const [shared, setShared] = useState('');
   const [leaving, setLeaving] = useState(false);
 
@@ -40,6 +42,12 @@ export function SettingsScreen({ onTryingOver }: { onTryingOver: () => void }) {
       <a className="card row choose-link" href={paths.appearance}>
         <Badge path={mdiPalette} colour="var(--rose)" />
         <strong className="row-main">Appearance<small>Colour, light or dark, font</small></strong>
+        <Icon path={mdiChevronRight} />
+      </a>
+
+      <a className="card row choose-link" href={paths.currency}>
+        <Badge path={mdiCurrencyUsd} colour="var(--rose)" />
+        <strong className="row-main">Currency<small>{currency ? '$ US dollars' : '₹ Indian rupees'}</small></strong>
         <Icon path={mdiChevronRight} />
       </a>
 

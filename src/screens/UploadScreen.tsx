@@ -1,10 +1,12 @@
 import { useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
-import { addNew, toTransactions, undoAdd } from '../importer';
+import { addNew, markDollars, toTransactions, undoAdd } from '../importer';
 import { dateLabel } from '../lib/dates';
+import { formatPaise, USUAL_RATE } from '../lib/money';
 import { readStatement } from '../lib/statement';
 import { KINDS } from '../kinds';
+import { useLook } from '../look';
 import { PaymentRow } from '../PaymentRow';
 import { categoryName } from './Home';
 import { PasswordCancelled, readPdf } from '../pdf';
@@ -12,7 +14,7 @@ import { Purse } from '../Purse';
 import { paths, replaceWith } from '../router';
 import { Sheet } from '../Sheet';
 import { setUploaded, useUploaded, type FileResult } from '../uploaded';
-import { Counts } from '../UploadedCard';
+import { Counts, correctedText } from '../UploadedCard';
 
 const PROBLEMS = {
   'no-text': 'This looks like a photo or scan, so I can’t read it. Please use the PDF downloaded from the bank.',
@@ -43,9 +45,10 @@ export function UploadScreen() {
       );
       const read = readStatement(items);
       if (!read.ok) return { name, problem: PROBLEMS[read.reason] };
-      const transactions = toTransactions(read.rows, read.isCard);
+      const transactions = toTransactions(read.rows, read.isCard, read.isDollars);
+      const corrected = await markDollars(transactions);
       const added = await addNew(transactions);
-      return { name, read, added, already: transactions.length - added.length };
+      return { name, read, added, already: transactions.length - added.length, corrected };
     } catch (error) {
       return {
         name,
@@ -127,6 +130,7 @@ export function UploadScreen() {
 }
 
 function ResultCard({ result }: { result: FileResult }) {
+  const { currency, rate = USUAL_RATE } = useLook();
   // Read them back, so a category chosen here shows straight away.
   const live = useLiveQuery(async () => {
     const shown = 'added' in result ? result.added.slice(0, 5) : [];
@@ -144,7 +148,7 @@ function ResultCard({ result }: { result: FileResult }) {
       </section>
     );
   }
-  const { read, added, already } = result;
+  const { read, added, already, corrected } = result;
   const gpay = read.rows.some((r) => r.gpay);
   return (
     <section className="card result">
@@ -155,7 +159,12 @@ function ResultCard({ result }: { result: FileResult }) {
         <p>These don’t fully add up with the {gpay ? 'totals' : 'balance'} in the statement, so please check them.</p>
       )}
       {read.failed > 0 && <p>Left out {read.failed} failed {read.failed === 1 ? 'payment' : 'payments'}, because no money moved.</p>}
-      {read.isDollars && <p>This statement is in US dollars. The amounts are shown with ₹ and not converted.</p>}
+      {read.isDollars !== (currency === 'usd') && (
+        <p>
+          This file is in {read.isDollars ? 'US dollars' : 'rupees'}, so I’m showing it in {read.isDollars ? 'rupees' : 'dollars'} at $1 = {formatPaise(Math.round(rate * 100), 'inr')}.
+        </p>
+      )}
+      {corrected > 0 && <p>{correctedText(corrected)}</p>}
       {read.unreadable.length > 0 && (
         <details>
           <summary>Show what I couldn’t read</summary>

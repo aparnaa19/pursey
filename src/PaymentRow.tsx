@@ -5,7 +5,7 @@ import type { Transaction } from './db';
 import { Badge, CategoryIcon, Icon } from './Icon';
 import { KINDS } from './kinds';
 import { isMoneyIn } from './lib/categorise';
-import { formatPaise } from './lib/money';
+import { formatPaise, worth } from './lib/money';
 import { paths } from './router';
 import { Way, wayOf } from './Way';
 
@@ -13,7 +13,7 @@ import { Way, wayOf } from './Way';
 export function PaymentRow({ t, detail, icon }: { t: Transaction; detail: string; icon?: boolean }) {
   const [choosing, setChoosing] = useState(false);
   const title = t.payee || t.note || (t.kind === 'credit' ? 'Money received' : 'Cash');
-  const about = `${title}, ${wayOf(t)} ${formatPaise(t.amountPaise)}`;
+  const about = `${title}, ${wayOf(t)} ${formatPaise(worth(t))}`;
   const content = (
     <>
       {icon &&
@@ -27,7 +27,7 @@ export function PaymentRow({ t, detail, icon }: { t: Transaction; detail: string
           {title}
           <small>{detail}</small>
         </span>
-        <Way received={isMoneyIn(t)} paise={t.amountPaise} />
+        <Way received={isMoneyIn(t)} paise={worth(t)} />
       </span>
     </>
   );

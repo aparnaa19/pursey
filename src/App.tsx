@@ -6,6 +6,7 @@ import { db } from './db';
 import { installed, phone } from './device';
 import { returned } from './google';
 import { SavedCategories } from './Icon';
+import { useLook } from './look';
 import { Opening } from './Opening';
 import { Purse } from './Purse';
 import { goBack, paths, replaceWith, useRoute } from './router';
@@ -14,6 +15,7 @@ import { BackupScreen } from './screens/BackupScreen';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { CashScreen } from './screens/CashScreen';
 import { CategoriesScreen } from './screens/CategoriesScreen';
+import { CurrencyScreen } from './screens/CurrencyScreen';
 import { CategoryScreen } from './screens/CategoryScreen';
 import { ChooseScreen } from './screens/ChooseScreen';
 import { Home } from './screens/Home';
@@ -32,6 +34,9 @@ let finishing: Promise<string> | null = null;
 
 export function App() {
   const route = useRoute();
+  // Screens that add money up start again if the currency changes under them, such as when a backup comes in.
+  const { currency, rate } = useLook();
+  const money = `${currency}|${rate}`;
   const { loggedIn, tryWithout } = useAccount();
   const goHome = () => replaceWith(paths.home());
   const [message, setMessage] = useState('');
@@ -88,10 +93,10 @@ export function App() {
     )}
     {loggedIn === undefined && !returning && !opening && <main className="app"><Slow /></main>}
     {loggedIn && !returning && <div className="app" inert={opening}>
-      {route.screen === 'home' && <Home month={route.month} />}
+      {route.screen === 'home' && <Home key={money} month={route.month} />}
       {route.screen === 'upload' && <UploadScreen />}
       {route.screen === 'settings' && <SettingsScreen onTryingOver={() => tryWithout(false)} />}
-      {route.screen === 'money' && <MoneyScreen what={route.what} month={route.month} />}
+      {route.screen === 'money' && <MoneyScreen key={money} what={route.what} month={route.month} />}
       {route.screen === 'category' && (
         <CategoryScreen month={route.month} categoryId={route.categoryId} />
       )}
@@ -99,9 +104,10 @@ export function App() {
       {route.screen === 'categories' && <CategoriesScreen />}
       {route.screen === 'backup' && <BackupScreen />}
       {route.screen === 'appearance' && <AppearanceScreen />}
+      {route.screen === 'currency' && <CurrencyScreen />}
       {route.screen === 'kind' && <KindScreen month={route.month} kind={route.kind} />}
-      {route.screen === 'choose' && <ChooseScreen />}
-      {route.screen === 'calendar' && <CalendarScreen month={route.month} day={route.day} />}
+      {route.screen === 'choose' && <ChooseScreen key={money} />}
+      {route.screen === 'calendar' && <CalendarScreen key={money} month={route.month} day={route.day} />}
       {route.screen === 'cash' && (
         <CashScreen
           key={route.id ?? (route.credit ? 'credit' : 'new')}

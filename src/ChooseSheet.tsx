@@ -5,7 +5,7 @@ import { chooseCategory } from './choices';
 import { db, type Transaction } from './db';
 import { choiceOf, isMoneyIn } from './lib/categorise';
 import { dateLabel } from './lib/dates';
-import { formatPaise } from './lib/money';
+import { formatPaise, worth } from './lib/money';
 import { Sheet } from './Sheet';
 import { Way } from './Way';
 
@@ -42,13 +42,13 @@ export function ChooseSheet({
     <Sheet label={`Choose a category for ${payment.payee}`} onClose={onClose}>
       <h2 className="choose-name">{payment.payee}</h2>
       <p className="choose-way">
-        <Way received={received} paise={group.reduce((sum, t) => sum + t.amountPaise, 0)} />
+        <Way received={received} paise={group.reduce((sum, t) => sum + worth(t), 0)} />
         {group.length === 1 ? ` on ${dateLabel(payment.date)}` : ` in ${group.length} payments`}
       </p>
       {group.length > 1 && (
         <ul className="choose-dates">
           {[...group].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).map((t) => (
-            <li key={t.id}>{dateLabel(t.date)}<span>{formatPaise(t.amountPaise)}</span></li>
+            <li key={t.id}>{dateLabel(t.date)}<span>{formatPaise(worth(t))}</span></li>
           ))}
           {group.length > 4 && <li>and {group.length - 4} more</li>}
         </ul>

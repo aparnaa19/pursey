@@ -6,7 +6,7 @@ import type { StatementResult } from './lib/statement';
 export type Read = Extract<StatementResult, { ok: true }>;
 export type FileResult =
   | { name: string; problem: string }
-  | { name: string; read: Read; added: Transaction[]; already: number };
+  | { name: string; read: Read; added: Transaction[]; already: number; /** Saved as rupees by an earlier version, now put right. */ corrected: number };
 
 let results: FileResult[] = [];
 const listeners = new Set<() => void>();

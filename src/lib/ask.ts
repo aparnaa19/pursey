@@ -2,7 +2,7 @@
 // category, and what is being asked, so every number comes from the saved entries.
 import type { Category, Transaction, TransactionKind } from '../db';
 import { longDateLabel, monthOf } from './dates';
-import { formatPaise } from './money';
+import { formatPaise, worth } from './money';
 import { parsePeriod, type Period } from './period';
 import { summarise } from './totals';
 import { CATEGORY_WORDS } from './words';
@@ -56,7 +56,7 @@ const STOP = new Set(
   cashback category check come came cost costliest could credit credited day days did do does done each earn earned else ever
   every expense expenses expensive find for from get give go got had happen happened has have hey hi highest how i if in into is it its just
   largest last let list many me money month months more most much my need no not now of off ok okay on one or order ordered
-  orders our out over overspend overspent paid pay payment payments please purchase purchases rupees rs received receive refund refunded
+  orders our out over overspend overspent paid pay payment payments please purchase purchases rupees rs dollars usd received receive refund refunded
   refunds returned back save saved saving savings see shop shopping show so some something spend spending spends spent tell
   than that the their them there these they thing things this time to today told top total transaction transactions up
   us via want was we week were what whats when where whether which who why will with withdraw withdrawn withdrew withdrawal withdrawals would
@@ -65,7 +65,7 @@ const STOP = new Set(
 
 const nameOf = (t: Transaction) => `${t.payee} ${t.note}`.toLowerCase();
 const isIn = (p: Period | null, t: Transaction) => !p || (t.date >= p.from && t.date <= p.to);
-const add = (list: Transaction[]) => list.reduce((sum, t) => sum + t.amountPaise, 0);
+const add = (list: Transaction[]) => list.reduce((sum, t) => sum + worth(t), 0);
 const newestFirst = (list: Transaction[]) => [...list].sort((a, b) => b.date.localeCompare(a.date));
 const count = (n: number) => `${n} payment${n === 1 ? '' : 's'}`;
 
@@ -189,8 +189,8 @@ function reply(q: Query, data: AskData): { text: string; payments: Transaction[]
     case 'biggest': {
       const list = pick('spend', period);
       if (list.length === 0) return { text: `You spent nothing${at} ${when}.`, payments: [] };
-      const top = list.reduce((a, b) => (b.amountPaise > a.amountPaise ? b : a));
-      return { text: `Your biggest payment${at} ${when} was ${formatPaise(top.amountPaise)}.`, payments: [top] };
+      const top = list.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+      return { text: `Your biggest payment${at} ${when} was ${formatPaise(worth(top))}.`, payments: [top] };
     }
 
     case 'topCategory': {
@@ -248,8 +248,8 @@ function refunds(q: Query, pick: (kind: TransactionKind, period: Period | null) 
   const shown: Transaction[] = [];
   let missing = 0;
   for (const p of purchases) {
-    const fits = unused.filter((r) => sameShop(p, r) && r.date >= p.date && r.amountPaise <= p.amountPaise);
-    const refund = fits.find((r) => r.amountPaise === p.amountPaise) ?? fits.at(-1);
+    const fits = unused.filter((r) => sameShop(p, r) && r.date >= p.date && worth(r) <= worth(p));
+    const refund = fits.find((r) => worth(r) === worth(p)) ?? fits.at(-1);
     if (!refund) {
       missing++;
       continue;
@@ -257,9 +257,9 @@ function refunds(q: Query, pick: (kind: TransactionKind, period: Period | null) 
     unused.splice(unused.indexOf(refund), 1);
     shown.push(p, refund);
     lines.push(
-      refund.amountPaise === p.amountPaise
-        ? `Yes, the full ${formatPaise(p.amountPaise)} from ${p.payee} came back on ${longDateLabel(refund.date)}.`
-        : `Maybe. ${p.payee} sent back ${formatPaise(refund.amountPaise)} on ${longDateLabel(refund.date)}, and you had paid ${formatPaise(p.amountPaise)}.`,
+      worth(refund) === worth(p)
+        ? `Yes, the full ${formatPaise(worth(p))} from ${p.payee} came back on ${longDateLabel(refund.date)}.`
+        : `Maybe. ${p.payee} sent back ${formatPaise(worth(refund))} on ${longDateLabel(refund.date)}, and you had paid ${formatPaise(worth(p))}.`,
     );
   }
   if (lines.length === 0) {

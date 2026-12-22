@@ -8,6 +8,7 @@ export function UploadedCard() {
   if (read.length === 0) return null;
   const sum = (count: (r: (typeof read)[number]) => number) => read.reduce((n, r) => n + count(r), 0);
   const added = sum((r) => r.added.length);
+  const corrected = sum((r) => r.corrected);
   const failed = sum((r) => r.read.failed);
   return (
     <>
@@ -15,6 +16,7 @@ export function UploadedCard() {
         <h2>{added > 0 ? '✓ Your file is uploaded' : 'Nothing new in this file'}</h2>
         <Counts added={added} already={sum((r) => r.already)} unreadable={sum((r) => r.read.unreadable.length)} />
         {read.some((r) => r.read.balance === 'differs') && <p>The amounts don’t fully match the statement’s own total, so please check them.</p>}
+        {corrected > 0 && <p>{correctedText(corrected)}</p>}
         {failed > 0 && <p>Left out {failed} failed {failed === 1 ? 'payment' : 'payments'}.</p>}
         <div className="uploaded-actions">
           <a className="button button-soft" href={paths.upload}>See details</a>
@@ -25,6 +27,8 @@ export function UploadedCard() {
     </>
   );
 }
+
+export const correctedText = (n: number) => `${n} ${n === 1 ? 'payment is' : 'payments are'} now saved as dollars instead of rupees.`;
 
 export function Counts({ added, already, unreadable }: { added: number; already: number; unreadable: number }) {
   return (

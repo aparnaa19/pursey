@@ -15,6 +15,7 @@ export type Route =
   | { screen: 'categories' }
   | { screen: 'backup' }
   | { screen: 'appearance' }
+  | { screen: 'currency' }
   | { screen: 'kind'; month: string; kind: OtherKind }
   | { screen: 'category'; month: string; categoryId: string | null }
   | { screen: 'money'; what: Measure; month: string }
@@ -33,6 +34,7 @@ export const paths = {
   categories: '#/categories',
   backup: '#/backup',
   appearance: '#/appearance',
+  currency: '#/currency',
   kind: (month: string, kind: OtherKind) => `#/kind/${month}/${kind}`,
   addCredit: '#/cash/credit',
   money: (what: Measure, month: string) => `#/money/${month}/${what}`,
@@ -53,7 +55,7 @@ function parse(hash: string): Route {
     if (a === 'on') return { screen: 'cash', id: null, date: b && isPastDay(b) ? b : null };
     return { screen: 'cash', id: a ? decodeURIComponent(a) : null, date: null };
   }
-  if (screen === 'upload' || screen === 'settings' || screen === 'ask' || screen === 'choose' || screen === 'categories' || screen === 'backup' || screen === 'appearance') {
+  if (screen === 'upload' || screen === 'settings' || screen === 'ask' || screen === 'choose' || screen === 'categories' || screen === 'backup' || screen === 'appearance' || screen === 'currency') {
     return { screen };
   }
   if (screen === 'calendar') {

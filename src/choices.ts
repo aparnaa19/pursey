@@ -2,6 +2,7 @@ import { db, type Transaction } from './db';
 import {
   CHOICES, decide, isKindChoice, isMoneyIn, knownCategory, matchRule, ownCategory, payeeKey, ruleFor, withoutRefund,
 } from './lib/categorise';
+import { worth } from './lib/money';
 import { payeeFrom, spaced } from './lib/payee';
 
 /** Choices about money received are remembered apart from choices about paying the same person. */
@@ -89,7 +90,7 @@ export async function undecided(): Promise<PayeeGroup[]> {
     const key = spaced(t.payee);
     const group = groups.get(key) ?? { key, payments: [], totalPaise: 0 };
     group.payments.push(t);
-    group.totalPaise += t.amountPaise;
+    group.totalPaise += worth(t);
     groups.set(key, group);
   }
   return [...groups.values()].sort((a, b) => b.totalPaise - a.totalPaise);

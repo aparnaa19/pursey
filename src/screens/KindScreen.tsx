@@ -5,7 +5,7 @@ import { Badge, Icon } from '../Icon';
 import { KINDS } from '../kinds';
 import { isMoneyIn } from '../lib/categorise';
 import { dateLabel, monthLabel } from '../lib/dates';
-import { formatPaise } from '../lib/money';
+import { formatPaise, worth } from '../lib/money';
 import { PaymentList } from '../PaymentRow';
 import { goBack } from '../router';
 import { Way } from '../Way';
@@ -18,7 +18,7 @@ export function KindScreen({ month, kind }: { month: string; kind: Exclude<Trans
   );
   if (!payments) return null;
   const { list, icon, colour } = KINDS[kind];
-  const add = (some: Transaction[]) => some.reduce((sum, t) => sum + t.amountPaise, 0);
+  const add = (some: Transaction[]) => some.reduce((sum, t) => sum + worth(t), 0);
   const received = add(payments.filter(isMoneyIn));
   const paid = add(payments) - received;
   return (

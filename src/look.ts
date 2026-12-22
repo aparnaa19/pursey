@@ -1,6 +1,7 @@
-// How the app looks: colour, light or dark, and font. Kept in localStorage, not the database,
+// How the app looks: colour, light or dark, font, and whether money is shown in ₹ or $. Kept in localStorage, not the database,
 // so it can be applied before the first screen is drawn.
 import { useSyncExternalStore } from 'react';
+import { isRate, showMoneyIn, USUAL_RATE } from './lib/money';
 
 export const THEMES = [
   { id: 'pink', name: 'Pink', colour: '#f0779a', bar: '#ffdfe7' },
@@ -27,6 +28,10 @@ export interface Look {
   theme: (typeof THEMES)[number]['id'];
   mode: (typeof MODES)[number]['id'];
   font: (typeof FONTS)[number]['id'];
+  /** Not set = rupees. */
+  currency?: 'usd';
+  /** Rupees for one dollar. Not set = the usual rate. */
+  rate?: number;
 }
 
 const KEY = 'look';
@@ -43,6 +48,8 @@ export function cleanLook(saved: any): Look {
   if (has(THEMES, saved?.theme)) look.theme = saved.theme;
   if (has(MODES, saved?.mode)) look.mode = saved.mode;
   if (has(FONTS, saved?.font)) look.font = saved.font;
+  if (saved?.currency === 'usd') look.currency = 'usd';
+  if (isRate(saved?.rate)) look.rate = saved.rate;
   return look;
 }
 
@@ -59,6 +66,7 @@ let look = load();
 export const getLook = () => look;
 
 function apply() {
+  showMoneyIn(look.currency ?? 'inr', look.rate ?? USUAL_RATE);
   const root = document.documentElement;
   const dark = look.mode === 'dark' || (look.mode === 'auto' && phoneIsDark.matches);
   root.dataset.theme = look.theme;
@@ -74,8 +82,11 @@ export function startLook() {
   phoneIsDark.addEventListener('change', apply);
 }
 
-export function changeLook(change: Partial<Look>) {
-  look = { ...look, ...change };
+export const changeLook = (change: Partial<Look>) => setLook({ ...look, ...change });
+
+/** Replaces every choice, including ones the new look doesn't mention. */
+export function setLook(next: Look) {
+  look = { ...next };
   apply();
   try {
     localStorage.setItem(KEY, JSON.stringify(look));

@@ -6,7 +6,8 @@ import { addCash, db, deleteTransaction, updateCash, type Category, type Transac
 import { CategoryTiles } from '../CategoryTiles';
 import { Icon } from '../Icon';
 import { addDays, dateLabel, monthOf, today } from '../lib/dates';
-import { formatPaise, paiseToInput, parseAmount } from '../lib/money';
+import { formatPaise, paiseToInput, parseAmount, SYMBOLS } from '../lib/money';
+import { getLook } from '../look';
 import { goBack } from '../router';
 import { Sheet } from '../Sheet';
 
@@ -80,6 +81,8 @@ function CashForm({
   onDone: OnDone;
 }) {
   const now = today();
+  // An entry keeps the currency it was typed in.
+  const currency = existing ? existing.currency : getLook().currency;
   const yesterday = addDays(now, -1);
   const [amount, setAmount] = useState(existing ? paiseToInput(existing.amountPaise) : '');
   const [categoryId, setCategoryId] = useState(existing?.categoryId ?? '');
@@ -107,12 +110,12 @@ function CashForm({
     if (amountPaise === null) return setProblem('Type the amount, like 50 or 120.50');
     if (!credit && !categoryId) return setProblem('Tap a category');
 
-    const entry = { amountPaise, categoryId: credit ? null : categoryId, date, note };
+    const entry = { amountPaise, currency, categoryId: credit ? null : categoryId, date, note };
     // Ask the browser not to clear our data when the phone runs low on space.
     void navigator.storage?.persist?.().catch(() => {});
     void run(
       () => (existing ? updateCash(existing.id, entry) : addCash(entry, credit ? 'credit' : 'spend')),
-      `${formatPaise(amountPaise)} saved`,
+      `${formatPaise(amountPaise, currency ?? 'inr')} saved`,
     );
   }
 
@@ -125,9 +128,9 @@ function CashForm({
         />
 
         <label className={amount ? 'amount' : 'amount amount-empty'}>
-          <span aria-hidden="true">₹</span>
+          <span aria-hidden="true">{SYMBOLS[currency ?? 'inr']}</span>
           <input
-            aria-label="Amount in rupees"
+            aria-label={currency ? 'Amount in dollars' : 'Amount in rupees'}
             inputMode="decimal"
             autoComplete="off"
             placeholder="0"
@@ -201,7 +204,7 @@ function CashForm({
       )}
       {open === 'delete' && existing && (
         <Sheet label="Delete this entry?" onClose={() => setOpen(null)}>
-          <h2>Delete this {formatPaise(existing.amountPaise)} entry?</h2>
+          <h2>Delete this {formatPaise(existing.amountPaise, currency ?? 'inr')} entry?</h2>
           <button
             type="button"
             className="button button-danger"

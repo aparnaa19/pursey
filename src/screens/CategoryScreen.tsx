@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, transactionsInMonth } from '../db';
 import { CategoryIcon, Icon } from '../Icon';
 import { dateLabel, monthLabel } from '../lib/dates';
-import { formatPaise } from '../lib/money';
+import { formatPaise, worth } from '../lib/money';
 import { PaymentList } from '../PaymentRow';
 import { goBack } from '../router';
 import { categoryName } from './Home';
@@ -23,7 +23,7 @@ export function CategoryScreen({ month, categoryId }: { month: string; categoryI
   }, [month, categoryId]);
 
   if (!data) return null;
-  const total = data.payments.reduce((sum, t) => sum + t.amountPaise, 0);
+  const total = data.payments.reduce((sum, t) => sum + worth(t), 0);
 
   return (
     <main className="screen slide-in">

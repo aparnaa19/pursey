@@ -4,7 +4,7 @@ import { LAST_RESORT } from './categories';
 import { isKindChoice } from './lib/categorise';
 import { isRealDate } from './lib/dates';
 import { isGone, merge, same, type Items } from './lib/merge';
-import { changeLook, cleanLook, DEFAULT_LOOK, getLook } from './look';
+import { cleanLook, DEFAULT_LOOK, getLook, setLook, type Look } from './look';
 
 export class BadCopy extends Error {}
 
@@ -53,6 +53,7 @@ export function fromText(text: string): Items {
       (key === 'look' || (isGone(key) && item.gone === true) ||
         (key === `t:${item.id}` && isRealDate(item.date) && Number.isSafeInteger(item.amountPaise) && item.amountPaise > 0 &&
           KINDS.includes(item.kind) && SOURCES.includes(item.source) && isText(item.payee, item.note) &&
+          (item.currency === undefined || item.currency === 'usd') &&
           (item.categoryId === null || isText(item.categoryId))) ||
         (key === `c:${item.id}` && isText(item.name) && Number.isFinite(item.order)) ||
         (key === `r:${item.key}` && isText(item.name, item.categoryId)));
@@ -85,7 +86,7 @@ export async function bringIn(copy: Items, base?: Items): Promise<Items> {
     return next;
   });
   merged.look = cleanLook(merged.look);
-  if (!same(merged.look, getLook())) changeLook(merged.look);
+  if (!same(merged.look, getLook())) setLook(merged.look as Look);
   return merged;
 }
 

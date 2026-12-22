@@ -5,7 +5,7 @@ import { BadCopy, takeItems } from './backup';
 import { DEFAULT_CATEGORIES, db } from './db';
 import { googleReady, GoogleProblem, signIn, signOut, type Returned } from './google';
 import { sameItems } from './lib/merge';
-import { changeLook, DEFAULT_LOOK } from './look';
+import { setLook, DEFAULT_LOOK } from './look';
 import { link, needsSaving, syncNow } from './sync';
 
 // Only while Google isn't set up: lets us try the app without logging in.
@@ -70,6 +70,6 @@ export async function logOut(): Promise<void> {
     await Promise.all([db.transactions.clear(), db.categories.clear(), db.rules.clear(), db.sync.clear()]);
     await db.categories.bulkAdd(DEFAULT_CATEGORIES);
   });
-  changeLook(DEFAULT_LOOK);
+  setLook(DEFAULT_LOOK);
   signOut();
 }

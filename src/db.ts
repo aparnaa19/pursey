@@ -14,8 +14,10 @@ export interface Transaction {
   id: string;
   /** YYYY-MM-DD */
   date: string;
-  /** Always above zero. `kind` says which way the money went. */
+  /** Always above zero. `kind` says which way the money went. In cents when `currency` is 'usd'. */
   amountPaise: number;
+  /** Not set = rupees. */
+  currency?: 'usd';
   kind: TransactionKind;
   /** null = not chosen yet */
   categoryId: string | null;
@@ -108,6 +110,8 @@ db.on('populate', (tx) => {
 
 export interface CashEntry {
   amountPaise: number;
+  /** Only for a new entry: changing one keeps the currency it has. */
+  currency?: 'usd';
   /** null when it is money received. */
   categoryId: string | null;
   date: string;
@@ -141,6 +145,7 @@ export async function addCash(entry: CashEntry, kind: 'spend' | 'credit' = 'spen
     payee: '',
     note: entry.note.trim(),
     source: 'cash',
+    ...(entry.currency && { currency: entry.currency }),
   });
   return id;
 }

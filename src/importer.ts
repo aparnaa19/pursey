@@ -6,7 +6,7 @@ import { gpayName, kindFrom, payeeFrom } from './lib/payee';
 import type { StatementRow } from './lib/statement';
 
 /** The same row always gets the same id, so adding a statement twice adds nothing new. */
-export function toTransactions(rows: StatementRow[], isCard: boolean): Transaction[] {
+export function toTransactions(rows: StatementRow[], isCard: boolean, isDollars = false): Transaction[] {
   const seen = new Map<string, number>();
   return rows.map((row) => {
     if (row.gpay) return fromGpay(row, row.gpay, seen);
@@ -26,6 +26,7 @@ export function toTransactions(rows: StatementRow[], isCard: boolean): Transacti
       payee: payeeFrom(row.description),
       note: row.description,
       source: isCard ? 'card' : 'bank',
+      ...(isDollars && { currency: 'usd' as const }),
     };
   });
 }
@@ -98,6 +99,12 @@ export async function addNew(transactions: Transaction[]): Promise<Transaction[]
     await db.transactions.bulkPut(better);
     return fresh;
   });
+}
+
+/** Earlier versions saved dollar statements as if they were rupees. Adding the same file again puts that right. */
+export async function markDollars(transactions: Transaction[]): Promise<number> {
+  const ids = transactions.filter((t) => t.currency === 'usd').map((t) => t.id);
+  return db.transactions.where('id').anyOf(ids).filter((t) => t.currency !== 'usd').modify({ currency: 'usd' });
 }
 
 export async function undoAdd(ids: string[]): Promise<void> {

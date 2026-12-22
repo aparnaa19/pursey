@@ -1,4 +1,5 @@
 import type { Transaction } from '../db';
+import { worth } from './money';
 
 export interface CategoryTotal {
   /** null = no category chosen yet. Still counted as spending. */
@@ -33,23 +34,23 @@ export function summarise(transactions: Transaction[]): MonthSummary {
   for (const t of transactions) {
     switch (t.kind) {
       case 'spend':
-        paid += t.amountPaise;
-        byCategory.set(t.categoryId, (byCategory.get(t.categoryId) ?? 0) + t.amountPaise);
+        paid += worth(t);
+        byCategory.set(t.categoryId, (byCategory.get(t.categoryId) ?? 0) + worth(t));
         break;
       case 'credit':
-        credited += t.amountPaise;
+        credited += worth(t);
         break;
       case 'refund':
-        refunds += t.amountPaise;
+        refunds += worth(t);
         break;
       case 'cashback':
-        cashback += t.amountPaise;
+        cashback += worth(t);
         break;
       case 'atm':
-        movedToCash += t.amountPaise;
+        movedToCash += worth(t);
         break;
       case 'not_spending':
-        selfTransfers += t.amountPaise;
+        selfTransfers += worth(t);
         break;
     }
   }
