@@ -116,6 +116,7 @@ function Months({ from, selected }: { from: string; selected: string }) {
 
   return (
     <div className="years" ref={scroller}>
+      <button className="button button-soft all-months" onClick={() => replaceWith(paths.home())}>All months together</button>
       {[...years].map(([year, months]) => (
         <section key={year}>
           <h2>{year}</h2>

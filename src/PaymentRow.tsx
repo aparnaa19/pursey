@@ -66,3 +66,20 @@ export function PaymentRow({ t, detail, icon }: { t: Transaction; detail: string
     </li>
   );
 }
+
+const PAGE = 100;
+
+/** A long list is drawn a part at a time, so older phones don't stall on it. */
+export function PaymentList({ payments, detail, icon }: { payments: Transaction[]; detail: (t: Transaction) => string; icon?: boolean }) {
+  const [shown, setShown] = useState(PAGE);
+  return (
+    <>
+      <ul className="card">
+        {payments.slice(0, shown).map((t) => <PaymentRow key={t.id} t={t} detail={detail(t)} icon={icon} />)}
+      </ul>
+      {payments.length > shown && (
+        <button className="button button-soft show-more" onClick={() => setShown(shown + PAGE)}>Show more</button>
+      )}
+    </>
+  );
+}

@@ -3,12 +3,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { BackupReminder } from '../BackupReminder';
 import { db, transactionsInMonth } from '../db';
 import { Badge, CategoryIcon, Icon, useCategoryLook } from '../Icon';
-import { monthLabel, monthOf, today } from '../lib/dates';
+import { ALL, monthLabel, monthOf, today } from '../lib/dates';
 import { formatPaise } from '../lib/money';
 import { summarise, type MonthSummary } from '../lib/totals';
 import { loadMonths, MoneyCards } from '../MoneyGraphs';
 import { Purse } from '../Purse';
 import { paths } from '../router';
+import { UploadedCard } from '../UploadedCard';
 
 export function Home({ month }: { month: string }) {
   const data = useLiveQuery(async () => {
@@ -36,7 +37,7 @@ export function Home({ month }: { month: string }) {
         <h1>
           <a
             className="month-pill"
-            href={paths.calendar(month, month === monthOf(today()) ? today() : undefined)}
+            href={month === ALL || month === monthOf(today()) ? paths.calendar(monthOf(today()), today()) : paths.calendar(month)}
             aria-label={`${monthLabel(month)}. Open calendar`}
           >
             <Icon path={mdiCalendarMonth} />
@@ -58,6 +59,7 @@ export function Home({ month }: { month: string }) {
         )}
       </header>
       {data && summary && <MoneyCards months={data.months} month={month} summary={summary} />}
+      <UploadedCard />
       <BackupReminder />
       {data && data.toChoose > 0 && (
         <a className="card row choose-link" href={paths.choose}>
@@ -70,7 +72,7 @@ export function Home({ month }: { month: string }) {
       {data && summary && data.count === 0 && (
         <div className="blank">
           <h2>Nothing here yet</h2>
-          <p>Tap Add cash below to add what you spent.</p>
+          <p>Tap Upload to add a statement, or Add cash for what you spent in cash.</p>
         </div>
       )}
       {data && summary && data.count > 0 && (

@@ -1,7 +1,7 @@
 import { mdiChevronRight, mdiCloudUploadOutline } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import { googleReady, loadGoogle, signIn, signedIn } from './google';
+import { GoogleClosed, googleReady, loadGoogle, signIn, signedIn } from './google';
 import { Badge, Icon } from './Icon';
 import { paths } from './router';
 import { link, needsSaving, syncNow } from './sync';
@@ -22,9 +22,9 @@ export function BackupReminder() {
     try {
       await signIn('save', (await link())?.email);
       await syncNow();
-    } catch {
-      // The Backup screen can explain what went wrong.
-      location.hash = paths.backup;
+    } catch (e) {
+      // The Backup screen can explain what went wrong. If she just closed Google, there is nothing to explain.
+      if (!(e instanceof GoogleClosed)) location.hash = paths.backup;
     }
     setBusy(false);
   };

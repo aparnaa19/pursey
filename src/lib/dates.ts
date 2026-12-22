@@ -5,6 +5,9 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+/** Used in place of a month to mean everything together. */
+export const ALL = 'all';
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export function toIsoDate(d: Date): string {
@@ -39,6 +42,7 @@ export function shiftMonth(month: string, by: number): string {
 
 /** "2026-12" -> "December 2026" */
 export function monthLabel(month: string): string {
+  if (month === ALL) return 'All months';
   const [y, m] = month.split('-').map(Number);
   return `${MONTHS[m - 1]} ${y}`;
 }

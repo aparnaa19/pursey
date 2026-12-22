@@ -6,7 +6,6 @@ import { db } from './db';
 import { installed, phone } from './device';
 import { returned } from './google';
 import { SavedCategories } from './Icon';
-import { monthOf, today } from './lib/dates';
 import { Opening } from './Opening';
 import { Purse } from './Purse';
 import { goBack, paths, replaceWith, useRoute } from './router';
@@ -31,10 +30,10 @@ let finishing: Promise<string> | null = null;
 export function App() {
   const route = useRoute();
   const { loggedIn, tryWithout } = useAccount();
-  const goHome = () => replaceWith(paths.home(monthOf(today())));
+  const goHome = () => replaceWith(paths.home());
   const [message, setMessage] = useState('');
   const [opening, setOpening] = useState(returned === null);
-  const [returning, setReturning] = useState(returned !== null);
+  const [returning, setReturning] = useState(returned !== null && returned.purpose !== 'save'); // Saving can finish while she uses the app.
   const [inBrowser, setInBrowser] = useState(installed || phone === null || returned !== null);
   const opened = useCallback(() => setOpening(false), []);
   const categories = useLiveQuery(() => db.categories.toArray());
@@ -102,11 +101,11 @@ export function App() {
           key={route.id ?? 'new'}
           id={route.id}
           startDate={route.date}
-          onDone={(text, date) => {
+          onDone={(text) => {
             setMessage(text);
             // Changing an entry, or adding from the calendar, returns to where she was.
             if (route.id || route.date) goBack();
-            else replaceWith(paths.home(monthOf(date)));
+            else goHome();
           }}
         />
       )}

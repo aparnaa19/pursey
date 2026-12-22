@@ -1,21 +1,17 @@
 import { useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { AskForStar } from '../AskForStar';
-import { db, type Transaction } from '../db';
+import { db } from '../db';
 import { addNew, toTransactions, undoAdd } from '../importer';
-import { dateLabel, monthLabel, monthOf } from '../lib/dates';
-import { readStatement, type StatementResult } from '../lib/statement';
+import { dateLabel } from '../lib/dates';
+import { readStatement } from '../lib/statement';
 import { KINDS, PaymentRow } from '../PaymentRow';
 import { categoryName } from './Home';
 import { PasswordCancelled, readPdf } from '../pdf';
 import { Purse } from '../Purse';
-import { paths } from '../router';
+import { paths, replaceWith } from '../router';
 import { Sheet } from '../Sheet';
-
-type Read = Extract<StatementResult, { ok: true }>;
-type FileResult =
-  | { name: string; problem: string }
-  | { name: string; read: Read; added: Transaction[]; already: number };
+import { setUploaded, useUploaded, type FileResult } from '../uploaded';
+import { Counts } from '../UploadedCard';
 
 const PROBLEMS = {
   'no-text': 'This looks like a photo or scan, so I can’t read it. Please use the PDF downloaded from the bank.',
@@ -24,7 +20,7 @@ const PROBLEMS = {
 
 export function UploadScreen() {
   const [reading, setReading] = useState('');
-  const [results, setResults] = useState<FileResult[]>([]);
+  const results = useUploaded();
   const [locked, setLocked] = useState<{ name: string; wasWrong: boolean; answer: (p: string | null) => void } | null>(null);
 
   async function readOne(file: File): Promise<FileResult> {
@@ -64,25 +60,26 @@ export function UploadScreen() {
     const files = [...(event.target.files ?? [])];
     event.target.value = '';
     if (files.length === 0) return;
-    setResults([]);
+    setUploaded([]);
     const done: FileResult[] = [];
     for (const file of files) {
       setReading(file.name);
       done.push(await readOne(file));
     }
     setReading('');
-    setResults(done);
+    setUploaded(done);
+    // Home shows what was added. Stay here only when a file needs her attention.
+    if (done.every((r) => 'read' in r && r.added.length + r.already > 0)) replaceWith(paths.home());
   }
 
   async function undo() {
     await undoAdd(results.flatMap((r) => ('added' in r ? r.added.map((t) => t.id) : [])));
-    setResults([]);
+    setUploaded([]);
   }
 
   const added = results.flatMap((r) => ('added' in r ? r.added : []));
   const needsChoice =
     useLiveQuery(() => db.transactions.filter((t) => t.kind === 'spend' && t.categoryId === null).count()) ?? 0;
-  const latest = added.map((t) => t.date).sort().at(-1);
 
   return (
     <main className="screen">
@@ -103,17 +100,13 @@ export function UploadScreen() {
 
       {!reading && (
         <div className="upload-actions">
-          {latest && (
-            <a className="button" href={paths.home(monthOf(latest))}>
-              See {monthLabel(monthOf(latest))}
-            </a>
-          )}
+          {results.length > 0 && <a className="button" href={paths.home()}>Go to Home</a>}
           {needsChoice > 0 && (
             <a className="button button-soft" href={paths.choose}>
               Needs your choice ({needsChoice})
             </a>
           )}
-          <label className={latest ? 'button button-soft' : 'button'}>
+          <label className={results.length > 0 ? 'button button-soft' : 'button'}>
             {results.length ? 'Choose another file' : 'Choose files'}
             <input type="file" accept="application/pdf,.pdf" multiple onChange={(e) => void choose(e)} />
           </label>
@@ -127,7 +120,6 @@ export function UploadScreen() {
       )}
 
       {locked && <PasswordSheet key={String(locked.wasWrong)} {...locked} />}
-      {results.some((r) => 'added' in r && r.added.length > 0) && <AskForStar />}
     </main>
   );
 }
@@ -155,20 +147,7 @@ function ResultCard({ result }: { result: FileResult }) {
   return (
     <section className="card result">
       <h2>{result.name}</h2>
-      <dl className="counts">
-        <div>
-          <dd>{added.length}</dd>
-          <dt>added</dt>
-        </div>
-        <div>
-          <dd>{already}</dd>
-          <dt>already there</dt>
-        </div>
-        <div>
-          <dd>{read.unreadable.length}</dd>
-          <dt>couldn’t read</dt>
-        </div>
-      </dl>
+      <Counts added={added.length} already={already} unreadable={read.unreadable.length} />
       {read.balance === 'matches' && <p className="good">✓ Adds up with the {gpay ? 'totals' : 'balance'} in the statement</p>}
       {read.balance === 'differs' && (
         <p>These don’t fully add up with the {gpay ? 'totals' : 'balance'} in the statement, so please check them.</p>

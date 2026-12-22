@@ -11,6 +11,8 @@ const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 export const googleReady = CLIENT_ID !== '';
 
 export class GoogleProblem extends Error {}
+/** She came back without signing in. */
+export class GoogleClosed extends GoogleProblem {}
 
 interface TokenReply { access_token?: string; expires_in?: number | string; scope?: string; error?: string }
 interface GoogleAccounts {
@@ -66,7 +68,12 @@ function goToGoogle(purpose: Purpose, email?: string): Promise<never> {
     state,
     ...(email ? { login_hint: email } : { prompt: 'select_account' }),
   }));
-  return new Promise(() => {}); // The page is leaving.
+  // Usually this page is gone now. But an installed app can show Google on top of itself, and she can close that.
+  return new Promise((_, fail) => {
+    const stillHere = () => fail(new GoogleClosed(CLOSED));
+    setTimeout(() => { if (!document.hidden) stillHere(); }, 12_000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(stillHere, 2000); });
+  });
 }
 
 function comeBack(): Returned | null {
@@ -113,9 +120,9 @@ export async function signIn(purpose: Purpose, email?: string): Promise<void> {
       ...(email && { login_hint: email }),
       callback: done,
       error_callback: (e: { type?: string }) =>
-        fail(new GoogleProblem(e.type === 'popup_failed_to_open'
-          ? 'The phone blocked Google’s window. Allow pop-ups and try again.'
-          : CLOSED)),
+        fail(e.type === 'popup_failed_to_open'
+          ? new GoogleProblem('The phone blocked Google’s window. Allow pop-ups and try again.')
+          : new GoogleClosed(CLOSED)),
     }).requestAccessToken();
   });
   if (!reply.access_token) throw new GoogleProblem('Google sign-in didn’t finish. Please try again.');
@@ -127,8 +134,11 @@ export async function signIn(purpose: Purpose, email?: string): Promise<void> {
 
 async function call(url: string, options: RequestInit = {}): Promise<Response> {
   let reply: Response;
+  // On a weak signal an answer may never come. Also covers reading the answer.
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 20_000);
   try {
-    reply = await fetch(url, { ...options, headers: { ...options.headers, Authorization: `Bearer ${token?.value}` } });
+    reply = await fetch(url, { ...options, signal: stop.signal, headers: { ...options.headers, Authorization: `Bearer ${token?.value}` } });
   } catch {
     throw new GoogleProblem('No internet just now. Your data is still safe on this phone.');
   }

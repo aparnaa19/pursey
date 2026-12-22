@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { isRealDate } from './lib/dates';
+import { ALL, isRealDate } from './lib/dates';
 import type { Items } from './lib/merge';
 
 export type TransactionKind =
@@ -153,5 +153,5 @@ export async function deleteTransaction(id: string): Promise<void> {
 }
 
 export function transactionsInMonth(month: string): Promise<Transaction[]> {
-  return db.transactions.where('date').startsWith(month + '-').toArray();
+  return month === ALL ? db.transactions.toArray() : db.transactions.where('date').startsWith(month + '-').toArray();
 }

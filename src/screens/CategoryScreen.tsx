@@ -4,7 +4,7 @@ import { db, transactionsInMonth } from '../db';
 import { CategoryIcon, Icon } from '../Icon';
 import { dateLabel, monthLabel } from '../lib/dates';
 import { formatPaise } from '../lib/money';
-import { PaymentRow } from '../PaymentRow';
+import { PaymentList } from '../PaymentRow';
 import { goBack } from '../router';
 import { categoryName } from './Home';
 
@@ -41,15 +41,9 @@ export function CategoryScreen({ month, categoryId }: { month: string; categoryI
         </p>
       </div>
       {data.payments.length === 0 && <p className="blank">Nothing here now.</p>}
-      <ul className={data.payments.length ? 'card' : undefined}>
-        {data.payments.map((t) => (
-          <PaymentRow
-            key={t.id}
-            t={t}
-            detail={dateLabel(t.date) + (t.source === 'cash' ? ', cash' : '')}
-          />
-        ))}
-      </ul>
+      {data.payments.length > 0 && (
+        <PaymentList payments={data.payments} detail={(t) => dateLabel(t.date) + (t.source === 'cash' ? ', cash' : '')} />
+      )}
     </main>
   );
 }

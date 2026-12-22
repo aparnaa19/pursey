@@ -1,6 +1,6 @@
 // Screens live in the address (#/...), so the phone's own Back button works.
 import { useSyncExternalStore } from 'react';
-import { isRealDate, isRealMonth, monthOf, today } from './lib/dates';
+import { ALL, isRealDate, isRealMonth, monthOf, today } from './lib/dates';
 import type { Measure } from './MoneyGraphs';
 
 export type Route =
@@ -28,7 +28,7 @@ export const paths = {
   categories: '#/categories',
   backup: '#/backup',
   money: (what: Measure, month: string) => `#/money/${month}/${what}`,
-  home: (month: string) => `#/home/${month}`,
+  home: (month: string = ALL) => `#/home/${month}`,
   category: (month: string, categoryId: string | null) =>
     `#/category/${month}/${encodeURIComponent(categoryId ?? NONE)}`,
   calendar: (month: string, day?: string) => `#/calendar/${month}${day ? '/' + day : ''}`,
@@ -47,9 +47,12 @@ function parse(hash: string): Route {
   if (screen === 'upload' || screen === 'settings' || screen === 'ask' || screen === 'choose' || screen === 'categories' || screen === 'backup') {
     return { screen };
   }
-  const month = a && isRealMonth(a) ? a : monthOf(today());
+  if (screen === 'calendar') {
+    return { screen, month: a && isRealMonth(a) ? a : monthOf(today()), day: b && isPastDay(b) ? b : null };
+  }
+  // Without a month, show everything together.
+  const month = a && isRealMonth(a) ? a : ALL;
   if (screen === 'money' && (b === 'credited' || b === 'saved' || b === 'spent')) return { screen, what: b, month };
-  if (screen === 'calendar') return { screen, month, day: b && isPastDay(b) ? b : null };
   if (screen === 'category' && b) {
     return { screen: 'category', month, categoryId: b === NONE ? null : decodeURIComponent(b) };
   }
@@ -72,5 +75,5 @@ export function replaceWith(path: string) {
 
 export function goBack() {
   if (history.length > 1) history.back();
-  else replaceWith(paths.home(monthOf(today())));
+  else replaceWith(paths.home());
 }

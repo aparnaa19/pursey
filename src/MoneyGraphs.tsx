@@ -1,7 +1,8 @@
 import { mdiChevronRight } from '@mdi/js';
+import { useLayoutEffect, useRef } from 'react';
 import { db } from './db';
 import { Icon } from './Icon';
-import { monthLabel, monthOf, monthsBetween, shiftMonth, today } from './lib/dates';
+import { ALL, monthLabel, monthOf, monthsBetween, shiftMonth, today } from './lib/dates';
 import { formatPaise, formatShort } from './lib/money';
 import { summarise, type MonthSummary } from './lib/totals';
 import { paths } from './router';
@@ -17,11 +18,18 @@ export const measureAmount = (what: Measure, amount: number) =>
 
 export type MonthTotals = { month: string; summary: MonthSummary };
 
-/** Six months ending now, or ending at the chosen month when that is further back. */
+/** Six months ending now, or ending at the chosen month when that is further back. For everything together, up to a year. */
 export async function loadMonths(month: string): Promise<MonthTotals[]> {
   const now = monthOf(today());
-  const last = month > shiftMonth(now, -6) ? now : month;
-  const months = monthsBetween(shiftMonth(last, -5), last);
+  let last = month > shiftMonth(now, -6) ? now : month;
+  let first = shiftMonth(last, -5);
+  if (month === ALL) {
+    const [oldest, newest] = await Promise.all([db.transactions.orderBy('date').first(), db.transactions.orderBy('date').last()]);
+    if (newest && monthOf(newest.date) < shiftMonth(now, -5)) last = monthOf(newest.date);
+    const [yearAgo, start] = [shiftMonth(last, -11), oldest ? monthOf(oldest.date) : last];
+    if (start < first) first = start < yearAgo ? yearAgo : start;
+  }
+  const months = monthsBetween(first, last);
   const all = await db.transactions.where('date').between(months[0], `${last}-31`, true, true).toArray();
   return months.map((m) => ({ month: m, summary: summarise(all.filter((t) => monthOf(t.date) === m)) }));
 }
@@ -49,7 +57,7 @@ export function MoneyCards({ months, month, summary }: { months: MonthTotals[]; 
               {measureLabel(what, summary[what])}
               <strong>{measureAmount(what, summary[what])}</strong>
             </span>
-            <span className="mini" aria-hidden="true">
+            <span className={`mini${months.length > 6 ? ' mini-many' : ''}${month === ALL ? ' mini-all' : ''}`} aria-hidden="true">
               {months.map((m, i) => (
                 <span key={m.month} className={m.month === month ? 'mini-now' : undefined}>
                   <span className="up" style={{ height: up }}>
@@ -76,8 +84,15 @@ export function MoneyCards({ months, month, summary }: { months: MonthTotals[]; 
 export function MoneyGraph({ months, month, what, onPick }: { months: MonthTotals[]; month: string; what: Measure; onPick: (month: string) => void }) {
   const amounts = months.map((m) => m.summary[what]);
   const { up, down, bars } = barHeights(amounts, amounts, 120);
+  const box = useRef<HTMLElement>(null);
+  // Newest months first in view when they don't all fit.
+  useLayoutEffect(() => {
+    const graph = box.current!;
+    const chosen = graph.querySelector<HTMLElement>('[aria-current]');
+    graph.scrollLeft = chosen ? chosen.offsetLeft - graph.clientWidth / 2 : graph.scrollWidth;
+  }, []);
   return (
-    <section className={`card graph money-${what}`}>
+    <section ref={box} className={`card graph money-${what}${month === ALL ? ' graph-all' : ''}`}>
       {months.map((m, i) => (
         <button
           key={m.month}

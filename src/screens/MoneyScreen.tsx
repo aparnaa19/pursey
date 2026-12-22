@@ -2,10 +2,11 @@ import { mdiArrowLeft, mdiChevronRight } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { transactionsInMonth } from '../db';
 import { Icon } from '../Icon';
-import { dateLabel, monthLabel } from '../lib/dates';
+import { ALL, dateLabel, monthLabel } from '../lib/dates';
 import { formatPaise } from '../lib/money';
+import { summarise } from '../lib/totals';
 import { loadMonths, measureAmount, measureLabel, MoneyGraph, type Measure } from '../MoneyGraphs';
-import { PaymentRow } from '../PaymentRow';
+import { PaymentList } from '../PaymentRow';
 import { goBack, paths, replaceWith } from '../router';
 
 const TITLES: Record<Measure, string> = { credited: 'Credited', saved: 'Saved', spent: 'Spent' };
@@ -16,8 +17,8 @@ export function MoneyScreen({ what, month }: { what: Measure; month: string }) {
     const [months, all] = await Promise.all([loadMonths(month), transactionsInMonth(month)]);
     return { month, months, all: all.sort((a, b) => b.date.localeCompare(a.date)) };
   }, [month]);
-  const summary = data?.months.find((m) => m.month === data.month)?.summary;
-  if (!data || !summary) return null;
+  if (!data) return null;
+  const summary = summarise(data.all);
 
   const kinds = what === 'credited' ? ['credit'] : ['spend', 'refund', 'cashback'];
   const payments = what === 'saved' ? [] : data.all.filter((t) => kinds.includes(t.kind));
@@ -56,13 +57,9 @@ export function MoneyScreen({ what, month }: { what: Measure; month: string }) {
           </p>
         </section>
       ) : payments.length === 0 ? (
-        <p className="blank">Nothing {what} this month.</p>
+        <p className="blank">Nothing {what} {data.month === ALL ? 'yet' : 'this month'}.</p>
       ) : (
-        <ul className="card">
-          {payments.map((t) => (
-            <PaymentRow key={t.id} t={t} icon detail={dateLabel(t.date) + (t.source === 'cash' ? ', cash' : '')} />
-          ))}
-        </ul>
+        <PaymentList payments={payments} icon detail={(t) => dateLabel(t.date) + (t.source === 'cash' ? ', cash' : '')} />
       )}
     </main>
   );
