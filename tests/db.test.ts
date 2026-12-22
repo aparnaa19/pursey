@@ -74,3 +74,11 @@ it('keeps everything when an older phone gets Miscellaneous', async () => {
   expect((await db.transactions.toArray()).map((t) => t.id)).toEqual(['x']);
   expect(await db.rules.count()).toBe(1);
 });
+
+it('adds money received without a category, and keeps it money received', async () => {
+  const id = await addCash({ amountPaise: 90000, categoryId: null, date: '2026-12-22', note: 'Salary' }, 'credit');
+  expect(await db.transactions.get(id)).toMatchObject({ kind: 'credit', categoryId: null, source: 'cash' });
+  await updateCash(id, { amountPaise: 80000, categoryId: null, date: '2026-12-22', note: 'Salary' });
+  await expect(updateCash(id, { amountPaise: 1, categoryId: 'food', date: '2026-12-22', note: '' })).rejects.toThrow();
+  expect(await db.transactions.get(id)).toMatchObject({ kind: 'credit', amountPaise: 80000 });
+});

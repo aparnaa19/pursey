@@ -6,16 +6,19 @@ import { Badge, Icon } from './Icon';
 import { paths } from './router';
 import { link, needsSaving, syncNow } from './sync';
 
-/** On Home when Google backup is on, there is something new, and Google wants a tap before it can be saved. */
+/** There is something new, and Google wants a tap before it can be saved. */
+export const useNeedsBackup = () => useLiveQuery(async () => googleReady && (await needsSaving()) && !signedIn()) ?? false;
+
+/** At the top of Settings. The Settings button shows a dot at the same time. */
 export function BackupReminder() {
-  const show = useLiveQuery(async () => (await needsSaving()) && !signedIn());
+  const show = useNeedsBackup();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (show) loadGoogle().catch(() => {});
   }, [show]);
 
-  if (!googleReady || !(show || busy)) return null;
+  if (!(show || busy)) return null;
 
   const save = async () => {
     setBusy(true);
@@ -32,7 +35,7 @@ export function BackupReminder() {
   return (
     <button className="card row choose-link card-button" disabled={busy} onClick={() => void save()}>
       <Badge path={mdiCloudUploadOutline} colour="var(--rose)" />
-      <strong className="row-main">{busy ? 'Backing up…' : 'Back up now'}</strong>
+      <strong className="row-main">{busy ? 'Backing up…' : 'Back up now'}<small>You have new changes</small></strong>
       <Icon path={mdiChevronRight} />
     </button>
   );

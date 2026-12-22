@@ -15,6 +15,8 @@ export interface MonthSummary {
   refunds: number;
   cashback: number;
   movedToCash: number;
+  /** Between her own accounts, or into savings. */
+  selfTransfers: number;
   /** Biggest first. */
   categories: CategoryTotal[];
 }
@@ -25,6 +27,7 @@ export function summarise(transactions: Transaction[]): MonthSummary {
   let refunds = 0;
   let cashback = 0;
   let movedToCash = 0;
+  let selfTransfers = 0;
   const byCategory = new Map<string | null, number>();
 
   for (const t of transactions) {
@@ -46,6 +49,7 @@ export function summarise(transactions: Transaction[]): MonthSummary {
         movedToCash += t.amountPaise;
         break;
       case 'not_spending':
+        selfTransfers += t.amountPaise;
         break;
     }
   }
@@ -58,6 +62,7 @@ export function summarise(transactions: Transaction[]): MonthSummary {
     refunds,
     cashback,
     movedToCash,
+    selfTransfers,
     categories: [...byCategory]
       .map(([categoryId, totalPaise]) => ({ categoryId, totalPaise }))
       .sort((a, b) => b.totalPaise - a.totalPaise),

@@ -14,7 +14,7 @@ const t = (
 describe('summarise', () => {
   it('is all zero for an empty month', () => {
     expect(summarise([])).toEqual({
-      credited: 0, spent: 0, saved: 0, refunds: 0, cashback: 0, movedToCash: 0, categories: [],
+      credited: 0, spent: 0, saved: 0, refunds: 0, cashback: 0, movedToCash: 0, selfTransfers: 0, categories: [],
     });
   });
 
@@ -46,6 +46,6 @@ describe('summarise', () => {
 
   it('leaves ATM withdrawals and own transfers out of spending', () => {
     const s = summarise([t('atm', 200000), t('not_spending', 500000)]);
-    expect(s).toMatchObject({ spent: 0, credited: 0, saved: 0, movedToCash: 200000, categories: [] });
+    expect(s).toMatchObject({ spent: 0, credited: 0, saved: 0, movedToCash: 200000, selfTransfers: 500000, categories: [] });
   });
 });

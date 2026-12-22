@@ -1,8 +1,10 @@
 import { mdiCog, mdiFileUpload, mdiHome, mdiPlus } from '@mdi/js';
+import { useNeedsBackup } from './BackupReminder';
 import { Icon } from './Icon';
 import { paths, type Route } from './router';
 
 export function TabBar({ current }: { current: Route['screen'] }) {
+  const needsBackup = useNeedsBackup();
   const tabs = [
     { screen: 'home', label: 'Home', icon: mdiHome, path: paths.home() },
     { screen: 'cash', label: 'Add cash', icon: mdiPlus, path: paths.cash() },
@@ -21,8 +23,10 @@ export function TabBar({ current }: { current: Route['screen'] }) {
         >
           <span className="tab-icon">
             <Icon path={tab.icon} size={22} />
+            {tab.screen === 'settings' && needsBackup && <i className="dot" />}
           </span>
           {tab.label}
+          {tab.screen === 'settings' && needsBackup && <span className="visually-hidden">, changes to back up</span>}
         </a>
       ))}
     </nav>

@@ -1,7 +1,10 @@
 // Screens live in the address (#/...), so the phone's own Back button works.
 import { useSyncExternalStore } from 'react';
 import { ALL, isRealDate, isRealMonth, monthOf, today } from './lib/dates';
+import type { TransactionKind } from './db';
 import type { Measure } from './MoneyGraphs';
+
+export type OtherKind = Exclude<TransactionKind, 'spend'>;
 
 export type Route =
   | { screen: 'home'; month: string }
@@ -11,11 +14,13 @@ export type Route =
   | { screen: 'choose' }
   | { screen: 'categories' }
   | { screen: 'backup' }
+  | { screen: 'appearance' }
+  | { screen: 'kind'; month: string; kind: OtherKind }
   | { screen: 'category'; month: string; categoryId: string | null }
   | { screen: 'money'; what: Measure; month: string }
   | { screen: 'calendar'; month: string; day: string | null }
-  /** id: the entry to change. date: the day to start a new entry on. */
-  | { screen: 'cash'; id: string | null; date: string | null };
+  /** id: the entry to change. date: the day to start a new entry on. credit: money received, not spent. */
+  | { screen: 'cash'; id: string | null; date: string | null; credit?: true };
 
 /** Stands in for "no category chosen" in the address. */
 const NONE = '-';
@@ -27,6 +32,9 @@ export const paths = {
   choose: '#/choose',
   categories: '#/categories',
   backup: '#/backup',
+  appearance: '#/appearance',
+  kind: (month: string, kind: OtherKind) => `#/kind/${month}/${kind}`,
+  addCredit: '#/cash/credit',
   money: (what: Measure, month: string) => `#/money/${month}/${what}`,
   home: (month: string = ALL) => `#/home/${month}`,
   category: (month: string, categoryId: string | null) =>
@@ -41,10 +49,11 @@ const isPastDay = (date: string) => isRealDate(date) && date <= today();
 function parse(hash: string): Route {
   const [screen, a, b] = hash.replace(/^#\/?/, '').split('/');
   if (screen === 'cash') {
+    if (a === 'credit') return { screen: 'cash', id: null, date: null, credit: true };
     if (a === 'on') return { screen: 'cash', id: null, date: b && isPastDay(b) ? b : null };
     return { screen: 'cash', id: a ? decodeURIComponent(a) : null, date: null };
   }
-  if (screen === 'upload' || screen === 'settings' || screen === 'ask' || screen === 'choose' || screen === 'categories' || screen === 'backup') {
+  if (screen === 'upload' || screen === 'settings' || screen === 'ask' || screen === 'choose' || screen === 'categories' || screen === 'backup' || screen === 'appearance') {
     return { screen };
   }
   if (screen === 'calendar') {
@@ -53,6 +62,9 @@ function parse(hash: string): Route {
   // Without a month, show everything together.
   const month = a && isRealMonth(a) ? a : ALL;
   if (screen === 'money' && (b === 'credited' || b === 'saved' || b === 'spent')) return { screen, what: b, month };
+  if (screen === 'kind' && (b === 'credit' || b === 'refund' || b === 'cashback' || b === 'atm' || b === 'not_spending')) {
+    return { screen, month, kind: b };
+  }
   if (screen === 'category' && b) {
     return { screen: 'category', month, categoryId: b === NONE ? null : decodeURIComponent(b) };
   }

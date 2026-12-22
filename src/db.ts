@@ -108,7 +108,8 @@ db.on('populate', (tx) => {
 
 export interface CashEntry {
   amountPaise: number;
-  categoryId: string;
+  /** null when it is money received. */
+  categoryId: string | null;
   date: string;
   note: string;
 }
@@ -118,7 +119,6 @@ function checkCashEntry(entry: CashEntry) {
     throw new Error('Amount must be whole paise above zero');
   }
   if (!isRealDate(entry.date)) throw new Error('Not a real date');
-  if (!entry.categoryId) throw new Error('A category is needed');
 }
 
 // crypto.randomUUID is missing on plain http pages, so build the id from random bytes.
@@ -128,14 +128,15 @@ export function newId(): string {
   ).join('');
 }
 
-export async function addCash(entry: CashEntry): Promise<string> {
+export async function addCash(entry: CashEntry, kind: 'spend' | 'credit' = 'spend'): Promise<string> {
   checkCashEntry(entry);
+  if ((kind === 'spend') !== Boolean(entry.categoryId)) throw new Error('Only spending has a category');
   const id = newId();
   await db.transactions.add({
     id,
     date: entry.date,
     amountPaise: entry.amountPaise,
-    kind: 'spend',
+    kind,
     categoryId: entry.categoryId,
     payee: '',
     note: entry.note.trim(),
@@ -146,7 +147,7 @@ export async function addCash(entry: CashEntry): Promise<string> {
 
 export async function updateCash(id: string, entry: CashEntry): Promise<void> {
   checkCashEntry(entry);
-  const changed = await db.transactions.where({ id }).modify({
+  const changed = await db.transactions.where({ id }).filter((t) => (t.kind === 'spend') === Boolean(entry.categoryId)).modify({
     date: entry.date,
     amountPaise: entry.amountPaise,
     categoryId: entry.categoryId,

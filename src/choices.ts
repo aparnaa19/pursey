@@ -1,23 +1,42 @@
 import { db, type Transaction } from './db';
-import { knownCategory, matchRule, ownCategory, payeeKey, ruleFor } from './lib/categorise';
+import {
+  CHOICES, decide, isKindChoice, isMoneyIn, knownCategory, matchRule, ownCategory, payeeKey, ruleFor, withoutRefund,
+} from './lib/categorise';
 import { payeeFrom, spaced } from './lib/payee';
 
-/** Her own choice first, then her own category named after the shop, then well-known shops and clear words. null = she needs to choose. */
-async function categoriser() {
+/** Choices about money received are remembered apart from choices about paying the same person. */
+const IN = 'in:';
+
+/** Her own choice first, then her own category named after the shop, then well-known shops and clear words. No category = she needs to choose. */
+async function sorter() {
   const [rules, categories] = await Promise.all([db.rules.toArray(), db.categories.toArray()]);
-  const match = matchRule(rules);
+  const paid = matchRule(rules.filter((r) => !r.key.startsWith(IN)));
+  const received = matchRule(rules.filter((r) => r.key.startsWith(IN)).map((r) => ({ ...r, key: r.key.slice(IN.length) })));
   const exists = new Set(categories.map((c) => c.id));
-  return (t: Transaction): string | null => {
-    const id = match(t)?.categoryId ?? ownCategory(t, categories) ?? knownCategory(t);
-    return id && exists.has(id) ? id : null;
+  return (t: Transaction): Transaction => {
+    if (t.source === 'cash' || t.single) return t;
+    const choice = (isMoneyIn(t) ? received(withoutRefund(t)) : paid(t))?.categoryId;
+    if (choice && (isKindChoice(choice) || exists.has(choice))) return decide(t, choice);
+    if (t.kind !== 'spend') return t;
+    const id = ownCategory(t, categories) ?? knownCategory(t);
+    return { ...t, categoryId: id && exists.has(id) ? id : null };
   };
 }
 
-const canBeSorted = (t: Transaction) => t.kind === 'spend' && t.source !== 'cash' && !t.single;
-
 export async function categorise(transactions: Transaction[]): Promise<Transaction[]> {
-  const find = await categoriser();
-  return transactions.map((t) => (canBeSorted(t) ? { ...t, categoryId: find(t) } : t));
+  return transactions.map(await sorter());
+}
+
+/** Sorts what is already saved again. Nothing goes back to "not chosen". */
+async function sortSaved(saved: { t: Transaction; next: Transaction }[]) {
+  const sort = await sorter();
+  const changed: Transaction[] = [];
+  for (const { t, next } of saved) {
+    const sorted = sort(next);
+    if (sorted.kind === 'spend' && sorted.categoryId === null) sorted.categoryId = t.categoryId;
+    if (sorted.payee !== t.payee || sorted.categoryId !== t.categoryId || sorted.kind !== t.kind || sorted.single !== t.single) changed.push(sorted);
+  }
+  await db.transactions.bulkPut(changed);
 }
 
 /** Run when the app opens, so payments added earlier benefit when the app learns new shops. */
@@ -32,30 +51,28 @@ export async function refreshSaved(): Promise<void> {
       const old = payeeKey(t) !== payeeKey(next) && (await db.rules.get(payeeKey(t)));
       if (old && !(await db.rules.get(payeeKey(next)))) await db.rules.put(ruleFor(next, old.categoryId));
     }
-    const find = await categoriser();
-    const changed: Transaction[] = [];
-    for (const { t, next } of saved) {
-      if (canBeSorted(t)) next.categoryId = find(next) ?? t.categoryId;
-      if (next.payee !== t.payee || next.categoryId !== t.categoryId) changed.push(next);
-    }
-    await db.transactions.bulkPut(changed);
+    await sortSaved(saved);
   });
 }
 
-/** 'all' covers every payment from this payee, now and later. 'one' changes only this payment. */
-export async function chooseCategory(t: Transaction, categoryId: string, scope: 'all' | 'one'): Promise<void> {
-  await db.transaction('rw', db.transactions, db.rules, async () => {
+/**
+ * `choice` is a category, or one of CHOICES such as "Self transfer".
+ * 'all' covers every payment from this payee, now and later. 'one' changes only this payment.
+ */
+export async function chooseCategory(t: Transaction, choice: string, scope: 'all' | 'one'): Promise<void> {
+  await db.transaction('rw', db.transactions, db.rules, db.categories, async () => {
     if (scope === 'one') {
-      await db.transactions.update(t.id, { categoryId, single: true });
+      await db.transactions.put({ ...decide(t, choice), single: true });
       return;
     }
-    const rule = ruleFor(t, categoryId);
-    await db.rules.put(rule);
-    const match = matchRule(await db.rules.toArray());
-    const same = await db.transactions
-      .filter((other) => other.id === t.id || (canBeSorted(other) && match(other)?.categoryId === categoryId))
-      .toArray();
-    await db.transactions.bulkPut(same.map(({ single: _, ...other }) => ({ ...other, categoryId })));
+    const rule = ruleFor(withoutRefund(t), choice);
+    const received = { ...rule, key: IN + rule.key };
+    // A self transfer is one whichever way the money goes.
+    await db.rules.bulkPut(choice === CHOICES.not_spending ? [rule, received] : [isMoneyIn(t) ? received : rule]);
+    await sortSaved((await db.transactions.toArray()).filter((other) => other.source !== 'cash').map((other) => {
+      const { single: _, ...next } = other;
+      return { t: other, next: other.id === t.id ? next : other };
+    }));
   });
 }
 

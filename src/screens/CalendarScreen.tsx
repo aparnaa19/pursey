@@ -7,7 +7,8 @@ import { Icon } from '../Icon';
 import { longDateLabel, monthLabel, monthOf, monthsBetween, today } from '../lib/dates';
 import { formatPaise } from '../lib/money';
 import { summarise } from '../lib/totals';
-import { KINDS, PaymentRow } from '../PaymentRow';
+import { KINDS } from '../kinds';
+import { PaymentRow } from '../PaymentRow';
 import { goBack, paths, replaceWith } from '../router';
 import { categoryName } from './Home';
 

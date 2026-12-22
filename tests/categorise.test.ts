@@ -9,7 +9,7 @@ import { knownCategory } from '../src/lib/categorise';
 import { payeeFrom } from '../src/lib/payee';
 
 const row = (description: string, rupees = 100, date = '2026-06-05') => ({
-  date, direction: 'out' as const, amountPaise: rupees * 100, description, balancePaise: null,
+  date, direction: 'out' as 'in' | 'out', amountPaise: rupees * 100, description, balancePaise: null,
 });
 const guess = (description: string) => knownCategory(toTransactions([row(description)], false)[0]);
 
@@ -167,5 +167,41 @@ describe('her choices', () => {
     expect(await db.transactions.get(t.id)).toMatchObject({ payee: 'Jewel-Osco', categoryId: 'groceries' });
     // Uploading the same file again still adds nothing.
     expect(await add(row('JEWEL-OSCO 06/04 MOBILE PURCHASE CHICAGO IL'))).toEqual([]);
+  });
+
+  const kinds = async () => (await db.transactions.toArray()).map((t) => [t.payee, t.kind, t.categoryId]).sort();
+  const got = (description: string, rupees = 100, date = '2026-06-05') => ({ ...row(description, rupees, date), direction: 'in' as const });
+  const BACK = 'UPI/422222222222/CR/TEST PERSON/HDFC/testperson@okfake';
+
+  it('remembers a self transfer both ways, and can be changed back', async () => {
+    const [a] = await add(row(PERSON, 50), row(PERSON, 70, '2026-06-06'), got(BACK));
+    await chooseCategory(a, '=self', 'all');
+    expect(await undecided()).toEqual([]);
+    expect((await kinds()).map((k) => k[1])).toEqual(['not_spending', 'not_spending', 'not_spending']);
+    const later = await add(row(PERSON, 90, '2026-07-01'), got(BACK, 20, '2026-07-02'));
+    expect(later.map((t) => t.kind)).toEqual(['not_spending', 'not_spending']);
+    await refreshSaved();
+    await chooseCategory((await db.transactions.get(a.id))!, 'gifts', 'all');
+    expect((await db.transactions.toArray()).filter((t) => t.kind === 'spend' && t.categoryId === 'gifts')).toHaveLength(3);
+  });
+
+  it('keeps choices about money received apart from payments to the same person', async () => {
+    const [paid, received] = await add(row(PERSON), got(BACK));
+    await chooseCategory(paid, 'gifts', 'all');
+    expect((await db.transactions.get(received.id))?.kind).toBe('credit');
+    await chooseCategory(received, '=refund', 'all');
+    await refreshSaved();
+    expect(await kinds()).toEqual([['Test Person', 'refund', null], ['Test Person', 'spend', 'gifts']]);
+  });
+
+  it('can move something that is not really a refund, once or every time', async () => {
+    const [a, b] = await add(got('UPI/422222222222/CR/FAKE STORE REFUND/SBI'), got('UPI/422222222223/CR/FAKE STORE REFUND/SBI', 7));
+    expect(a.kind).toBe('refund');
+    await chooseCategory(a, 'food', 'one');
+    await refreshSaved();
+    expect([await db.transactions.get(a.id), await db.transactions.get(b.id)]).toMatchObject([{ kind: 'spend', categoryId: 'food' }, { kind: 'refund' }]);
+    await chooseCategory(b, '=credit', 'all');
+    expect((await add(got('UPI/422222222224/CR/FAKE STORE REFUND/SBI', 9)))[0].kind).toBe('credit');
+    expect((await db.transactions.get(a.id))?.kind).toBe('spend');
   });
 });

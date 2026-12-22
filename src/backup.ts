@@ -1,6 +1,7 @@
 // Turns everything saved into one copy, and brings a copy back.
 import { DEFAULT_CATEGORIES, db, type Category, type PayeeRule, type Transaction } from './db';
 import { LAST_RESORT } from './categories';
+import { isKindChoice } from './lib/categorise';
 import { isRealDate } from './lib/dates';
 import { isGone, merge, same, type Items } from './lib/merge';
 import { changeLook, cleanLook, DEFAULT_LOOK, getLook } from './look';
@@ -69,7 +70,7 @@ export async function bringIn(copy: Items, base?: Items): Promise<Items> {
     delete next[`x:c:${LAST_RESORT}`];
     // One side may have deleted a category the other was still using.
     for (const [key, item] of Object.entries(next) as [string, Transaction][]) {
-      if ((key.startsWith('t:') || key.startsWith('r:')) && item.categoryId && !next[`c:${item.categoryId}`]) {
+      if ((key.startsWith('t:') || key.startsWith('r:')) && item.categoryId && !isKindChoice(item.categoryId) && !next[`c:${item.categoryId}`]) {
         next[key] = { ...item, categoryId: LAST_RESORT };
       }
     }

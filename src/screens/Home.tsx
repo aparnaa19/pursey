@@ -1,8 +1,8 @@
-import { mdiCalendarMonth, mdiCashMultiple, mdiCashRefund, mdiChevronDown, mdiChevronRight, mdiSale } from '@mdi/js';
+import { mdiCalendarMonth, mdiChevronDown, mdiChevronRight } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BackupReminder } from '../BackupReminder';
 import { db, transactionsInMonth } from '../db';
 import { Badge, CategoryIcon, Icon, useCategoryLook } from '../Icon';
+import { KINDS } from '../kinds';
 import { ALL, monthLabel, monthOf, today } from '../lib/dates';
 import { formatPaise } from '../lib/money';
 import { summarise, type MonthSummary } from '../lib/totals';
@@ -62,7 +62,6 @@ export function Home({ month }: { month: string }) {
       {!data && <Slow />}
       {data && summary && <MoneyCards months={data.months} month={month} summary={summary} />}
       <UploadedCard />
-      <BackupReminder />
       {data && data.toChoose > 0 && (
         <a className="card row choose-link" href={paths.choose}>
           <CategoryIcon id={null} />
@@ -80,7 +79,7 @@ export function Home({ month }: { month: string }) {
       {data && summary && data.count > 0 && (
         <>
           <Categories month={month} summary={summary} names={data.names} />
-          <OtherMoney summary={summary} />
+          <OtherMoney month={month} summary={summary} />
         </>
       )}
     </main>
@@ -129,11 +128,12 @@ function Categories({
   );
 }
 
-function OtherMoney({ summary }: { summary: MonthSummary }) {
+function OtherMoney({ month, summary }: { month: string; summary: MonthSummary }) {
   const rows = [
-    { label: 'Refunds', amount: summary.refunds, icon: mdiCashRefund },
-    { label: 'Cashback', amount: summary.cashback, icon: mdiSale },
-    { label: 'Moved to cash', amount: summary.movedToCash, icon: mdiCashMultiple },
+    { kind: 'refund' as const, amount: summary.refunds },
+    { kind: 'cashback' as const, amount: summary.cashback },
+    { kind: 'atm' as const, amount: summary.movedToCash },
+    { kind: 'not_spending' as const, amount: summary.selfTransfers },
   ].filter((row) => row.amount > 0);
   if (rows.length === 0) return null;
 
@@ -141,13 +141,16 @@ function OtherMoney({ summary }: { summary: MonthSummary }) {
     <section className="card">
       <h2 className="section-title">Not counted as spent</h2>
       <ul>
-        {rows.map(({ label, amount, icon }) => (
-          <li key={label} className="row">
-            <Badge path={icon} />
-            <span className="row-main row-line">
-              <span>{label}</span>
-              <strong>{formatPaise(amount)}</strong>
-            </span>
+        {rows.map(({ kind, amount }) => (
+          <li key={kind}>
+            <a className="row" href={paths.kind(month, kind)}>
+              <Badge path={KINDS[kind].icon} colour={KINDS[kind].colour} />
+              <span className="row-main row-line">
+                <span>{KINDS[kind].list}</span>
+                <strong>{formatPaise(amount)}</strong>
+              </span>
+              <Icon path={mdiChevronRight} />
+            </a>
           </li>
         ))}
       </ul>

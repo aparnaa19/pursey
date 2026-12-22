@@ -67,6 +67,26 @@ export function payeeKey(t: Transaction): string {
   return upi ? `upi:${upi}` : `name:${spaced(t.payee).trim()}`;
 }
 
+/** What she can choose besides a category. Kept where a category id would be. */
+export const CHOICES = { credit: '=credit', refund: '=refund', cashback: '=cashback', not_spending: '=self' } as const;
+export const isKindChoice = (choice: string) => choice.startsWith('=');
+
+/** The id keeps the direction: "bank|date|in|…" and "gpay|number|in|…". */
+export const isMoneyIn = (t: Transaction) => /\|(in|out)\|/.exec(t.id)?.[1] === 'in';
+
+export const choiceOf = (t: Transaction): string | null =>
+  t.kind === 'spend' ? t.categoryId : t.kind === 'atm' ? null : CHOICES[t.kind];
+
+/** The payment with her choice applied. */
+export function decide(t: Transaction, choice: string): Transaction {
+  const kind = (Object.keys(CHOICES) as (keyof typeof CHOICES)[]).find((k) => CHOICES[k] === choice);
+  const payee = t.source === 'gpay' && kind !== 'refund' ? withoutRefund(t).payee : t.payee;
+  return { ...t, payee, kind: kind ?? 'spend', categoryId: kind ? null : choice };
+}
+
+/** "Some Shop refund" is still Some Shop. */
+export const withoutRefund = (t: Transaction): Transaction => ({ ...t, payee: t.payee.replace(/(?<=\S) refund$/i, '') });
+
 /** Money sent to a person or account, as opposed to a card used in a shop. */
 const isTransfer = (t: Transaction) => /^(upi|imps|neft|rtgs|zelle|venmo|ach)\b|@/i.test(t.note);
 

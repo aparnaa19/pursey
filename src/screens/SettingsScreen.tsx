@@ -1,11 +1,11 @@
-import { mdiChevronRight, mdiCloudUploadOutline, mdiLogout, mdiShape, mdiShareVariant, mdiStar } from '@mdi/js';
+import { mdiChevronRight, mdiCloudUploadOutline, mdiLogout, mdiPalette, mdiShape, mdiShareVariant, mdiStar } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
+import { BackupReminder } from '../BackupReminder';
 import { appLink } from '../device';
 import { REPO_URL } from '../project';
 import { Badge, Icon } from '../Icon';
 import { LogOutSheet } from '../LogOut';
-import { changeLook, FONTS, MODES, THEMES, useLook } from '../look';
 import { paths } from '../router';
 import { link } from '../sync';
 
@@ -28,7 +28,6 @@ export function SettingsScreen({ onTryingOver }: { onTryingOver: () => void }) {
   const account = useLiveQuery(link);
   const [shared, setShared] = useState('');
   const [leaving, setLeaving] = useState(false);
-  const look = useLook();
 
   return (
     <main className="screen">
@@ -36,61 +35,13 @@ export function SettingsScreen({ onTryingOver }: { onTryingOver: () => void }) {
         <h1>Settings</h1>
       </header>
 
-      <section className="card">
-        <fieldset className="setting">
-          <legend>Colour</legend>
-          <div className="swatches">
-            {THEMES.map((t) => (
-              <label key={t.id}>
-                <input
-                  type="radio"
-                  name="theme"
-                  checked={look.theme === t.id}
-                  onChange={() => changeLook({ theme: t.id })}
-                />
-                <span>
-                  <i style={{ background: t.colour }} />
-                  {t.name}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+      <BackupReminder />
 
-        <fieldset className="setting">
-          <legend>Light or dark</legend>
-          <div className="segments">
-            {MODES.map((m) => (
-              <label key={m.id}>
-                <input
-                  type="radio"
-                  name="mode"
-                  checked={look.mode === m.id}
-                  onChange={() => changeLook({ mode: m.id })}
-                />
-                <span>{m.name}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset className="setting">
-          <legend>Font</legend>
-          <div className="fonts">
-            {FONTS.map((f) => (
-              <label key={f.id}>
-                <input
-                  type="radio"
-                  name="font"
-                  checked={look.font === f.id}
-                  onChange={() => changeLook({ font: f.id })}
-                />
-                <span style={{ fontFamily: `${f.family}, sans-serif` }}>{f.name}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </section>
+      <a className="card row choose-link" href={paths.appearance}>
+        <Badge path={mdiPalette} colour="var(--rose)" />
+        <strong className="row-main">Appearance<small>Colour, light or dark, font</small></strong>
+        <Icon path={mdiChevronRight} />
+      </a>
 
       <a className="card row choose-link" href={paths.categories}>
         <Badge path={mdiShape} colour="var(--rose)" />

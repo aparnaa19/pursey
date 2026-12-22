@@ -1,24 +1,16 @@
-import { mdiBankTransfer, mdiCashMultiple, mdiCashRefund, mdiChevronRight, mdiSale, mdiTrayArrowDown } from '@mdi/js';
+import { mdiChevronRight } from '@mdi/js';
 import { useState } from 'react';
 import { ChooseSheet } from './ChooseSheet';
-import type { Transaction, TransactionKind } from './db';
+import type { Transaction } from './db';
 import { Badge, CategoryIcon, Icon } from './Icon';
+import { KINDS } from './kinds';
 import { formatPaise } from './lib/money';
 import { paths } from './router';
 
-/** How money that is not spending is named and drawn. */
-export const KINDS: Record<Exclude<TransactionKind, 'spend'>, { label: string; icon: string }> = {
-  credit: { label: 'Credited', icon: mdiTrayArrowDown },
-  refund: { label: 'Refund', icon: mdiCashRefund },
-  cashback: { label: 'Cashback', icon: mdiSale },
-  atm: { label: 'Moved to cash', icon: mdiCashMultiple },
-  not_spending: { label: 'Not counted as spent', icon: mdiBankTransfer },
-};
-
-/** One payment in a list. Tap cash to change the entry, or other spending to choose its category. */
+/** One payment in a list. Tap cash to change the entry, or anything else to say what it is. */
 export function PaymentRow({ t, detail, icon }: { t: Transaction; detail: string; icon?: boolean }) {
   const [choosing, setChoosing] = useState(false);
-  const title = t.payee || t.note || 'Cash';
+  const title = t.payee || t.note || (t.kind === 'credit' ? 'Money received' : 'Cash');
   const moneyIn = t.kind === 'credit' || t.kind === 'refund' || t.kind === 'cashback';
   const content = (
     <>
@@ -26,7 +18,7 @@ export function PaymentRow({ t, detail, icon }: { t: Transaction; detail: string
         (t.kind === 'spend' ? (
           <CategoryIcon id={t.categoryId} />
         ) : (
-          <Badge path={KINDS[t.kind].icon} colour={moneyIn ? '#4fae88' : undefined} />
+          <Badge path={KINDS[t.kind].icon} colour={KINDS[t.kind].colour} />
         ))}
       <span className="row-main row-line">
         <span>
@@ -41,7 +33,6 @@ export function PaymentRow({ t, detail, icon }: { t: Transaction; detail: string
     </>
   );
 
-  if (t.source !== 'cash' && t.kind !== 'spend') return <li className="row">{content}</li>;
   if (t.source !== 'cash') {
     return (
       <li>

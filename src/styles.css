@@ -665,3 +665,6 @@ button.card-button:active { background: var(--fill); }
 .uploaded-actions { padding: 6px 14px 6px; }
 .uploaded-actions .button { display: grid; place-items: center; }
 .ask-star h2 { font-size: 1.05rem; }
+.tab-icon { position: relative; }
+.dot { position: absolute; top: 2px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--rose); border: 2px solid var(--surface); }
+.sheet .tiles + .tiles { margin-top: 14px; }

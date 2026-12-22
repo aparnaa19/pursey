@@ -1,5 +1,5 @@
 import { categorise } from './choices';
-import { isShop } from './lib/categorise';
+import { isMoneyIn, isShop } from './lib/categorise';
 import type { GpayDetails } from './lib/gpay';
 import { db, type Transaction, type TransactionKind } from './db';
 import { gpayName, kindFrom, payeeFrom } from './lib/payee';
@@ -66,9 +66,7 @@ function upiPayment(t: Transaction, side: 'this-side' | 'other-side' = 'this-sid
   // Account numbers can be 12 digits too, so only trust a line that says it is UPI.
   const ref = /upi/i.test(t.note) ? /(?<!\d)\d{12}(?!\d)/.exec(t.note)?.[0] : null;
   if (!ref) return null;
-  // The id keeps the direction: "bank|date|in|…" and "gpay|number|in|…".
-  const isIn = t.id.split('|')[2] === 'in';
-  return `${ref}|${t.amountPaise}|${isIn === (side === 'this-side') ? 'in' : 'out'}`;
+  return `${ref}|${t.amountPaise}|${isMoneyIn(t) === (side === 'this-side') ? 'in' : 'out'}`;
 }
 
 /** Adds what is new and says which those were. */
@@ -88,12 +86,12 @@ export async function addNew(transactions: Transaction[]): Promise<Transaction[]
       const otherSide = find(upiPayment(t, 'other-side'));
       if (!same && otherSide) {
         // It left one of her accounts and arrived in another (or came straight back), so nothing was spent or earned.
-        fresh.push({ ...t, kind: 'not_spending', categoryId: null });
-        if (otherSide.kind !== 'not_spending') better.push({ ...otherSide, kind: 'not_spending', categoryId: null });
+        fresh.push({ ...t, kind: 'not_spending', categoryId: null, single: true });
+        if (otherSide.kind !== 'not_spending') better.push({ ...otherSide, kind: 'not_spending', categoryId: null, single: true });
       } else if (!same) fresh.push(t);
       // Google Pay writes names more clearly than the bank, so keep its version. Her own choice stays.
       else if (t.source === 'gpay' && same.source !== 'gpay') {
-        better.push({ ...t, id: same.id, ...(same.single && { categoryId: same.categoryId, single: true }) });
+        better.push({ ...t, id: same.id, ...(same.single && { kind: same.kind, categoryId: same.categoryId, single: true }) });
       }
     }
     await db.transactions.bulkAdd(fresh);

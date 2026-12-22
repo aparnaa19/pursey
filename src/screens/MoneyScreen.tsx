@@ -1,7 +1,7 @@
-import { mdiArrowLeft, mdiChevronRight } from '@mdi/js';
+import { mdiArrowLeft, mdiChevronRight, mdiPlus } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { transactionsInMonth } from '../db';
-import { Icon } from '../Icon';
+import { Badge, Icon } from '../Icon';
 import { ALL, dateLabel, monthLabel } from '../lib/dates';
 import { formatPaise } from '../lib/money';
 import { summarise } from '../lib/totals';
@@ -38,6 +38,13 @@ export function MoneyScreen({ what, month }: { what: Measure; month: string }) {
         <strong>{measureAmount(what, summary[what])}</strong>
       </div>
 
+      {what === 'credited' && (
+        <a className="card row choose-link" href={paths.addCredit}>
+          <Badge path={mdiPlus} colour="#4fae88" />
+          <strong className="row-main">Add money received</strong>
+          <Icon path={mdiChevronRight} />
+        </a>
+      )}
       {what === 'saved' ? (
         <section className="card">
           {(['credited', 'spent'] as const).map((part) => (

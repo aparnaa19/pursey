@@ -21,6 +21,8 @@ import { InstallScreen } from './screens/InstallScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { MoneyScreen } from './screens/MoneyScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { AppearanceScreen } from './screens/AppearanceScreen';
+import { KindScreen } from './screens/KindScreen';
 import { UploadScreen } from './screens/UploadScreen';
 import { Slow } from './Slow';
 import { startAutoSave } from './sync';
@@ -96,18 +98,21 @@ export function App() {
       {route.screen === 'ask' && <AskScreen />}
       {route.screen === 'categories' && <CategoriesScreen />}
       {route.screen === 'backup' && <BackupScreen />}
+      {route.screen === 'appearance' && <AppearanceScreen />}
+      {route.screen === 'kind' && <KindScreen month={route.month} kind={route.kind} />}
       {route.screen === 'choose' && <ChooseScreen />}
       {route.screen === 'calendar' && <CalendarScreen month={route.month} day={route.day} />}
       {route.screen === 'cash' && (
         <CashScreen
-          key={route.id ?? 'new'}
+          key={route.id ?? (route.credit ? 'credit' : 'new')}
+          credit={route.credit === true}
           id={route.id}
           startDate={route.date}
           onDone={(text) => {
             setMessage(text);
             // Changing an entry, or adding from the calendar, returns to where she was.
             if (!location.hash.startsWith(paths.cash())) return; // She has already gone somewhere else.
-            if (route.id || route.date) goBack();
+            if (route.id || route.date || route.credit) goBack();
             else goHome();
           }}
         />

@@ -16,10 +16,13 @@ type OnDone = (message: string, date: string) => void;
 export function CashScreen({
   id,
   startDate,
+  credit,
   onDone,
 }: {
   id: string | null;
   startDate: string | null;
+  /** Money received instead of spent. */
+  credit: boolean;
   onDone: OnDone;
 }) {
   const data = useLiveQuery(async () => ({
@@ -41,6 +44,7 @@ export function CashScreen({
       categories={data.categories}
       existing={data.existing}
       startDate={startDate}
+      credit={data.existing ? data.existing.kind === 'credit' : credit}
       onDone={onDone}
     />
   );
@@ -66,11 +70,13 @@ function CashForm({
   categories,
   existing,
   startDate,
+  credit,
   onDone,
 }: {
   categories: Category[];
   existing: Transaction | undefined;
   startDate: string | null;
+  credit: boolean;
   onDone: OnDone;
 }) {
   const now = today();
@@ -99,13 +105,13 @@ function CashForm({
     event.preventDefault();
     const amountPaise = parseAmount(amount);
     if (amountPaise === null) return setProblem('Type the amount, like 50 or 120.50');
-    if (!categoryId) return setProblem('Tap a category');
+    if (!credit && !categoryId) return setProblem('Tap a category');
 
-    const entry = { amountPaise, categoryId, date, note };
+    const entry = { amountPaise, categoryId: credit ? null : categoryId, date, note };
     // Ask the browser not to clear our data when the phone runs low on space.
     void navigator.storage?.persist?.().catch(() => {});
     void run(
-      () => (existing ? updateCash(existing.id, entry) : addCash(entry)),
+      () => (existing ? updateCash(existing.id, entry) : addCash(entry, credit ? 'credit' : 'spend')),
       `${formatPaise(amountPaise)} saved`,
     );
   }
@@ -114,7 +120,7 @@ function CashForm({
     <form className="form slide-up" onSubmit={save} onChange={() => setProblem('')} noValidate>
       <div className="screen">
         <CashTitle
-          text={existing ? 'Change entry' : 'Add cash'}
+          text={existing ? 'Change entry' : credit ? 'Add money received' : 'Add cash'}
           onDelete={existing && (() => setOpen('delete'))}
         />
 
@@ -133,7 +139,7 @@ function CashForm({
           />
         </label>
 
-        <CategoryTiles categories={categories} selected={categoryId} onPick={setCategoryId} />
+        {!credit && <CategoryTiles categories={categories} selected={categoryId} onPick={setCategoryId} />}
 
         <fieldset className="when">
           <legend>When?</legend>
@@ -159,10 +165,10 @@ function CashForm({
         </fieldset>
 
         <label className="line-input">
-          <span>Note</span>
+          <span>{credit ? 'From' : 'Note'}</span>
           <input
             type="text"
-            placeholder="Optional"
+            placeholder={credit ? 'Who or what, like Salary' : 'Optional'}
             maxLength={100}
             autoComplete="off"
             value={note}
