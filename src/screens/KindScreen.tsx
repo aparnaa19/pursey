@@ -8,6 +8,7 @@ import { dateLabel, monthLabel } from '../lib/dates';
 import { formatPaise } from '../lib/money';
 import { PaymentList } from '../PaymentRow';
 import { goBack } from '../router';
+import { Way } from '../Way';
 
 /** The payments behind one line of "Not counted as spent" on Home. */
 export function KindScreen({ month, kind }: { month: string; kind: Exclude<TransactionKind, 'spend'> }) {
@@ -33,7 +34,7 @@ export function KindScreen({ month, kind }: { month: string; kind: Exclude<Trans
         <p>
           {/* One total would mix money in with money out. */}
           {paid > 0 && received > 0
-            ? <strong className="both-ways">Paid {formatPaise(paid)}<br />Received {formatPaise(received)}</strong>
+            ? <span className="both-ways"><Way received={false} paise={paid} /><Way received paise={received} /></span>
             : <strong>{formatPaise(paid + received)}</strong>}
           <small>{monthLabel(month)}</small>
         </p>

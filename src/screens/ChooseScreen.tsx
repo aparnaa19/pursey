@@ -30,7 +30,7 @@ export function ChooseScreen() {
         </div>
       ) : (
         <>
-          <p className="choose-hint">This is money you paid. Tap a name and pick a category. I’ll remember it for next time.</p>
+          <p className="choose-hint">Tap a name and pick a category. I’ll remember it for next time.</p>
           <ul className="card">
             {groups.map(({ key, payments, totalPaise }) => (
               <li key={key}>
@@ -43,7 +43,7 @@ export function ChooseScreen() {
                         {payments.length} payment{payments.length === 1 ? '' : 's'}
                       </small>
                     </span>
-                    <Way t={payments[0]} paise={totalPaise} />
+                    <Way received={false} paise={totalPaise} />
                   </span>
                   <Icon path={mdiChevronRight} />
                 </button>

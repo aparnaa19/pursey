@@ -672,13 +672,14 @@ button.card-button:active { background: var(--fill); }
 .sheet .tiles + .tiles { margin-top: 14px; }
 
 /* Which way the money went */
-.way { flex: none; text-align: right; }
-.way small { display: block; }
-.way-in strong, .way-in small { color: var(--in); }
+.way { display: inline-flex; flex: none; align-items: center; gap: 3px; }
+.way .icon { width: 15px; height: 15px; color: var(--brand-ink); }
+.way-in, .way-in .icon { color: var(--in); }
 .sheet-body > .choose-name { margin-bottom: 4px; }
 .choose-way { margin-bottom: 14px; text-align: center; color: var(--ink-soft); }
-.choose-way strong { color: var(--ink); }
-.choose-way.way-in strong { color: var(--in); }
+.choose-way .way { vertical-align: bottom; }
+.choose-way .way:not(.way-in) { color: var(--ink); }
 .choose-dates { margin: -6px 16px 14px; font-size: 0.88rem; color: var(--ink-soft); }
 .choose-dates li { display: flex; justify-content: space-between; padding: 2px 0; }
-.category-total .both-ways { font-size: 1.05rem; line-height: 1.35; }
+.both-ways { display: flex; flex-direction: column; align-items: flex-start; }
+.category-total .both-ways strong { display: inline-flex; font-size: 1.05rem; line-height: 1.35; }

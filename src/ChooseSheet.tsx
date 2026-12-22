@@ -7,6 +7,7 @@ import { choiceOf, isMoneyIn } from './lib/categorise';
 import { dateLabel } from './lib/dates';
 import { formatPaise } from './lib/money';
 import { Sheet } from './Sheet';
+import { Way } from './Way';
 
 /** Pick a category for a payee, or for just this payment when `allowOne` is set. */
 export function ChooseSheet({
@@ -40,10 +41,8 @@ export function ChooseSheet({
   return (
     <Sheet label={`Choose a category for ${payment.payee}`} onClose={onClose}>
       <h2 className="choose-name">{payment.payee}</h2>
-      <p className={received ? 'choose-way way-in' : 'choose-way'}>
-        <strong>
-          {received ? 'You received' : 'You paid'} {formatPaise(group.reduce((sum, t) => sum + t.amountPaise, 0))}
-        </strong>
+      <p className="choose-way">
+        <Way received={received} paise={group.reduce((sum, t) => sum + t.amountPaise, 0)} />
         {group.length === 1 ? ` on ${dateLabel(payment.date)}` : ` in ${group.length} payments`}
       </p>
       {group.length > 1 && (
