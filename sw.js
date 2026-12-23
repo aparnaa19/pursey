@@ -1,8 +1,8 @@
 // Keeps the app itself on the phone so it opens without internet. The build fills in the two values below.
 // It never stores anything of hers: only the app's own files.
 const NAME = 'pursey-app-';
-const CACHE = NAME + '059b7f5d3537';
-const FILES = ["apple-touch-icon.png","assets/baloo-2-latin-ext-wght-normal-Dz43yst_.woff2","assets/baloo-2-latin-wght-normal-B_TVFhwJ.woff2","assets/index--uGh1EC4.js","assets/index-BVNMFW1Z.css","assets/nunito-latin-ext-wght-normal-CXYtwYOx.woff2","assets/nunito-latin-wght-normal-BzFMHfZw.woff2","assets/pdf-Dkmw_G0e.js","assets/pdf.worker.min-B5Yc7dP4.mjs","assets/pdf.worker.min-KjUCs6t_.js","assets/quicksand-latin-ext-wght-normal-CrJ75Ewg.woff2","assets/quicksand-latin-wght-normal-Buj9m_3d.woff2","icon-192.png","icon-512.png","icon-maskable.png","index.html","manifest.webmanifest","privacy.html"];
+const CACHE = NAME + '2e3abb1781b2';
+const FILES = ["apple-touch-icon.png","assets/baloo-2-latin-ext-wght-normal-Dz43yst_.woff2","assets/baloo-2-latin-wght-normal-B_TVFhwJ.woff2","assets/index-8RPXOVg3.css","assets/index-CX6ZFLor.js","assets/nunito-latin-ext-wght-normal-CXYtwYOx.woff2","assets/nunito-latin-wght-normal-BzFMHfZw.woff2","assets/pdf-Dkmw_G0e.js","assets/pdf.worker.min-B5Yc7dP4.mjs","assets/pdf.worker.min-KjUCs6t_.js","assets/quicksand-latin-ext-wght-normal-CrJ75Ewg.woff2","assets/quicksand-latin-wght-normal-Buj9m_3d.woff2","icon-192.png","icon-512.png","icon-maskable.png","index.html","manifest.webmanifest","privacy.html"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
