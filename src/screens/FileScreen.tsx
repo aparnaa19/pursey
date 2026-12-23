@@ -2,14 +2,13 @@ import { mdiArrowLeft, mdiFileDocumentOutline } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db } from '../db';
-import { countOf, datesOf, uploadedOn } from '../FileList';
+import { DeleteFile } from '../DeleteFile';
+import { countOf, datesOf, uploadedOn } from '../files';
 import { Badge, Icon } from '../Icon';
-import { deleteFile, onlyIn } from '../importer';
+import { onlyIn } from '../importer';
 import { dateLabel } from '../lib/dates';
 import { PaymentList } from '../PaymentRow';
 import { goBack } from '../router';
-import { Sheet } from '../Sheet';
-import { forgetUploaded } from '../uploaded';
 
 /** One uploaded file: what came from it, and a way to delete it. */
 export function FileScreen({ id, onDeleted }: { id: string; onDeleted: (message: string) => void }) {
@@ -26,21 +25,7 @@ export function FileScreen({ id, onDeleted }: { id: string; onDeleted: (message:
     };
   }, [id]);
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   if (data === undefined) return null;
-
-  async function remove() {
-    setBusy(true);
-    try {
-      const count = await deleteFile(id);
-      forgetUploaded(id);
-      onDeleted(`File deleted, ${countOf(count)} removed`);
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
-  }
 
   const staying = data ? data.payments.length - data.going : 0;
   return (
@@ -68,17 +53,7 @@ export function FileScreen({ id, onDeleted }: { id: string; onDeleted: (message:
         </>
       )}
       {asking && data && (
-        <Sheet label="Delete this file?" onClose={() => setAsking(false)}>
-          <h2>Delete this file?</h2>
-          <p className="hint">
-            {countOf(data.going)} will be removed from Pursey.
-            {staying > 0 && ` ${countOf(staying)} will stay, because another file has ${staying === 1 ? 'it' : 'them'} too.`}
-            {' '}The PDF on your phone isn’t touched.
-          </p>
-          {failed && <p className="problem">That did not work. Please try again.</p>}
-          <button className="button button-danger" disabled={busy} onClick={() => void remove()}>Delete</button>
-          <button className="button button-plain" onClick={() => setAsking(false)}>Keep it</button>
-        </Sheet>
+        <DeleteFile file={data.file} going={data.going} staying={staying} onClose={() => setAsking(false)} onDeleted={onDeleted} />
       )}
     </main>
   );

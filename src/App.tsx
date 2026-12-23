@@ -19,6 +19,7 @@ import { CurrencyScreen } from './screens/CurrencyScreen';
 import { CategoryScreen } from './screens/CategoryScreen';
 import { ChooseScreen } from './screens/ChooseScreen';
 import { FileScreen } from './screens/FileScreen';
+import { FilesScreen } from './screens/FilesScreen';
 import { Home } from './screens/Home';
 import { InstallScreen } from './screens/InstallScreen';
 import { LoginScreen } from './screens/LoginScreen';
@@ -106,6 +107,7 @@ export function App() {
       {route.screen === 'backup' && <BackupScreen />}
       {route.screen === 'appearance' && <AppearanceScreen />}
       {route.screen === 'currency' && <CurrencyScreen />}
+      {route.screen === 'files' && <FilesScreen onDeleted={setMessage} />}
       {route.screen === 'file' && (
         <FileScreen
           key={route.id}

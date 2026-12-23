@@ -6,7 +6,6 @@ import { dateLabel } from '../lib/dates';
 import { formatPaise, USUAL_RATE } from '../lib/money';
 import { readStatement } from '../lib/statement';
 import { KINDS } from '../kinds';
-import { FileList } from '../FileList';
 import { useLook } from '../look';
 import { PaymentRow } from '../PaymentRow';
 import { categoryName } from './Home';
@@ -86,6 +85,8 @@ export function UploadScreen() {
   const needsChoice =
     useLiveQuery(() => db.transactions.filter((t) => t.kind === 'spend' && t.categoryId === null).count()) ?? 0;
 
+  const fileCount = useLiveQuery(() => db.files.count()) ?? 0;
+
   return (
     <main className="screen">
       <header className="title-bar">
@@ -120,11 +121,12 @@ export function UploadScreen() {
               Undo this upload
             </button>
           )}
+          <a className="button button-soft" href={paths.files}>
+            Previously uploaded{fileCount > 0 && ` (${fileCount})`}
+          </a>
           {results.length === 0 && <p className="soon">Files are read on this phone and never sent anywhere.</p>}
         </div>
       )}
-
-      {!reading && <FileList />}
 
       {locked && <PasswordSheet key={String(locked.wasWrong)} {...locked} />}
     </main>
