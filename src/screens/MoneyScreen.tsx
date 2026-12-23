@@ -1,12 +1,13 @@
 import { mdiArrowLeft, mdiChevronRight, mdiPlus } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { transactionsInMonth } from '../db';
+import { transactionsIn } from '../db';
 import { Badge, Icon } from '../Icon';
-import { ALL, dateLabel, monthLabel } from '../lib/dates';
+import { ALL, dateLabel, periodLabel } from '../lib/dates';
 import { formatPaise } from '../lib/money';
 import { summarise } from '../lib/totals';
 import { loadMonths, measureAmount, measureLabel, MoneyGraph, type Measure } from '../MoneyGraphs';
 import { PaymentList } from '../PaymentRow';
+import { PeriodPill } from '../PeriodPill';
 import { goBack, paths, replaceWith } from '../router';
 
 const TITLES: Record<Measure, string> = { credited: 'Credited', saved: 'Saved', spent: 'Spent' };
@@ -14,7 +15,7 @@ const TITLES: Record<Measure, string> = { credited: 'Credited', saved: 'Saved', 
 /** What is behind one of the graphs on Home. */
 export function MoneyScreen({ what, month }: { what: Measure; month: string }) {
   const data = useLiveQuery(async () => {
-    const [months, all] = await Promise.all([loadMonths(month), transactionsInMonth(month)]);
+    const [months, all] = await Promise.all([loadMonths(month), transactionsIn(month)]);
     return { month, months, all: all.sort((a, b) => b.date.localeCompare(a.date)) };
   }, [month]);
   if (!data) return null;
@@ -32,8 +33,8 @@ export function MoneyScreen({ what, month }: { what: Measure; month: string }) {
         <h1>{TITLES[what]}</h1>
       </header>
       <MoneyGraph months={data.months} month={data.month} what={what} onPick={(m) => replaceWith(paths.money(what, m))} />
+      <div className="pill-line"><PeriodPill period={data.month} onPick={(m) => replaceWith(paths.money(what, m))} /></div>
       <div className="money-total">
-        <small>{monthLabel(data.month)}</small>
         {what === 'saved' && summary.saved < 0 && 'Overspent by '}
         <strong>{measureAmount(what, summary[what])}</strong>
       </div>
@@ -64,7 +65,7 @@ export function MoneyScreen({ what, month }: { what: Measure; month: string }) {
           </p>
         </section>
       ) : payments.length === 0 ? (
-        <p className="blank">Nothing {what} {data.month === ALL ? 'yet' : 'this month'}.</p>
+        <p className="blank">Nothing {what} {data.month === ALL ? 'yet' : `in ${periodLabel(data.month)}`}.</p>
       ) : (
         <PaymentList payments={payments} icon detail={(t) => dateLabel(t.date) + (t.source === 'cash' ? ', cash' : '')} />
       )}

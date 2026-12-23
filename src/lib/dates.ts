@@ -60,6 +60,51 @@ export function monthsBetween(first: string, last: string): string[] {
   return months;
 }
 
+export const lastMonth = () => shiftMonth(monthOf(today()), -1);
+const lastDayOf = (month: string) => addDays(`${shiftMonth(month, 1)}-01`, -1);
+
+// The dates on screen are one text, so they fit in the address: ALL, a month ("2026-11"), or the first and
+// last day ("2026-11-05_2026-12-09").
+
+export function isPeriod(text: string): boolean {
+  const [from, to, more] = text.split('_');
+  return text === ALL || isRealMonth(text) || (more === undefined && to !== undefined && isRealDate(from) && isRealDate(to) && from <= to);
+}
+
+/** The first and last day of a period. */
+export function daysOf(period: string): { from: string; to: string } {
+  if (period === ALL) return { from: '0000-01-01', to: '9999-12-31' };
+  if (isRealMonth(period)) return { from: `${period}-01`, to: lastDayOf(period) };
+  const [from, to] = period.split('_');
+  return { from, to };
+}
+
+/** Whole months from the month of one day to the month of another. */
+export function periodFrom(first: string, last: string): string {
+  const [from, to] = [monthOf(first), monthOf(last)];
+  return from === to ? from : `${from}-01_${lastDayOf(to)}`;
+}
+
+export const touches = (period: string, month: string) => {
+  const { from, to } = daysOf(period);
+  return monthOf(from) <= month && month <= monthOf(to);
+};
+
+/** "November 2026", "Oct to Dec 2026", "2026", "5 Nov to 9 Dec 2026" or "All months" */
+export function periodLabel(period: string): string {
+  if (period === ALL || isRealMonth(period)) return monthLabel(period);
+  const { from, to } = daysOf(period);
+  if (from === to) return dateLabel(from);
+  const whole = from.endsWith('-01') && to === lastDayOf(monthOf(to));
+  const [year, lastYear] = [from.slice(0, 4), to.slice(0, 4)];
+  if (whole && from === `${year}-01-01` && to === `${year}-12-31`) return year;
+  const [day, month] = dateLabel(from).split(' ');
+  const end = whole ? dateLabel(to).split(' ').slice(1).join(' ') : dateLabel(to);
+  if (year !== lastYear) return `${whole ? '' : day + ' '}${month} ${year} to ${end}`;
+  if (whole) return `${month} to ${end}`;
+  return `${monthOf(from) === monthOf(to) ? day : `${day} ${month}`} to ${end}`;
+}
+
 /** The days of a month, and how many empty boxes come before the 1st when weeks start on Sunday. */
 export function monthGrid(month: string): { blanks: number; days: string[] } {
   const [y, m] = month.split('-').map(Number);

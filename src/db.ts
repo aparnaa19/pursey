@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { ALL, isRealDate } from './lib/dates';
+import { ALL, daysOf, isRealDate, lastMonth, monthOf } from './lib/dates';
 import type { Items } from './lib/merge';
 
 export type TransactionKind =
@@ -71,6 +71,8 @@ export interface SyncState {
   number?: number;
 }
 
+export const isShopping = (c: Category) => c.name.trim().toLowerCase() === 'shopping';
+
 export const DEFAULT_CATEGORIES: Category[] = [
   ['food', 'Food & eating out'],
   ['groceries', 'Groceries'],
@@ -84,7 +86,10 @@ export const DEFAULT_CATEGORIES: Category[] = [
   ['gifts', 'Gifts & family'],
   ['misc', 'Miscellaneous'],
   ['other', 'Other'],
-].map(([id, name], order) => ({ id, name, order }));
+].map(([id, name], order): Category => ({ id, name, order }));
+// Added later, between Clothes and Travel. The others keep their numbers, so older backups still match.
+const SHOPPING: Category = { id: 'shopping', name: 'Shopping', order: 3.5 };
+DEFAULT_CATEGORIES.splice(4, 0, SHOPPING);
 
 // The app's first name. Changing it would leave everyone's saved data behind.
 export const db = new Dexie('my-spending', {
@@ -116,6 +121,11 @@ db.version(4).stores({ sync: 'id' });
 db.version(5).upgrade((tx) => tx.table('transactions').where('id').startsWith('demo-').delete());
 
 db.version(6).stores({ files: 'id' });
+db.version(7).upgrade(async (tx) => {
+  const categories: Category[] = await tx.table('categories').toArray();
+  // She may have made one herself already.
+  if (!categories.some(isShopping)) await tx.table('categories').put(SHOPPING);
+});
 
 // Runs once, the first time the app is opened on a device.
 db.on('populate', (tx) => {
@@ -179,6 +189,17 @@ export async function deleteTransaction(id: string): Promise<void> {
   await db.transactions.delete(id);
 }
 
-export function transactionsInMonth(month: string): Promise<Transaction[]> {
-  return month === ALL ? db.transactions.toArray() : db.transactions.where('date').startsWith(month + '-').toArray();
+/** What Home opens on: last month, or the newest month with anything in it when last month is empty. */
+export async function usualPeriod(): Promise<string> {
+  const last = lastMonth();
+  if (await db.transactions.where('date').startsWith(`${last}-`).count()) return last;
+  const newest = await db.transactions.orderBy('date').last();
+  return newest ? monthOf(newest.date) : last;
+}
+
+/** `period` is a month, a range of days or everything: see dates.ts. */
+export function transactionsIn(period: string): Promise<Transaction[]> {
+  if (period === ALL) return db.transactions.toArray();
+  const { from, to } = daysOf(period);
+  return db.transactions.where('date').between(from, to, true, true).toArray();
 }

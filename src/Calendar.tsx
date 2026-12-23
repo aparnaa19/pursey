@@ -13,12 +13,15 @@ export function Calendar({
   from,
   showMonth,
   selected,
+  until,
   marked,
   onPick,
 }: {
   from: string;
   showMonth: string;
   selected: string | null;
+  /** The last day, when choosing several. */
+  until?: string | null;
   /** Days that get a dot. */
   marked?: Set<string>;
   onPick: (date: string) => void;
@@ -52,11 +55,11 @@ export function Calendar({
                   <button
                     key={date}
                     type="button"
-                    className={date === now ? 'day day-today' : 'day'}
+                    className={`day${date === now ? ' day-today' : ''}${selected && until && selected <= date && date <= until ? ' day-in' : ''}`}
                     style={i === 0 ? { gridColumnStart: blanks + 1 } : undefined}
                     disabled={date > now}
                     aria-label={longDateLabel(date) + (marked?.has(date) ? ', has entries' : '')}
-                    aria-pressed={date === selected}
+                    aria-pressed={date === selected || date === until}
                     onClick={() => onPick(date)}
                   >
                     <span>{i + 1}</span>

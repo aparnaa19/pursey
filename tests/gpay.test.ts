@@ -81,7 +81,7 @@ describe('saving', () => {
     await add(statement(PAYMENTS));
     expect((await all()).map((t) => [t.payee, t.kind, t.categoryId])).toEqual([
       ['Fake Courier', 'spend', null], ['Reliance Retail refund', 'refund', null], ['Test Person', 'spend', null], ['Test. Friend', 'credit', null],
-      ['Self transfer to Fake Bank 9999', 'not_spending', null], ['Swiggy Instamart', 'spend', 'groceries'], ['Amazon Pay', 'spend', null], ['Fake Elite Super Market', 'spend', 'groceries'],
+      ['Self transfer to Fake Bank 9999', 'not_spending', null], ['Swiggy Instamart', 'spend', 'groceries'], ['Amazon Pay', 'spend', 'shopping'], ['Fake Elite Super Market', 'spend', 'groceries'],
     ]);
     expect(summarise(await all())).toMatchObject({ credited: 1000000, spent: 373557 - 34681 });
   });

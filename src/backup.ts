@@ -1,5 +1,5 @@
 // Turns everything saved into one copy, and brings a copy back.
-import { DEFAULT_CATEGORIES, db, type Category, type PayeeRule, type Transaction, type UploadedFile } from './db';
+import { DEFAULT_CATEGORIES, db, isShopping, type Category, type PayeeRule, type Transaction, type UploadedFile } from './db';
 import { LAST_RESORT } from './categories';
 import { isKindChoice } from './lib/categorise';
 import { isRealDate } from './lib/dates';
@@ -80,6 +80,11 @@ export async function bringIn(copy: Items, base?: Items): Promise<Items> {
         next[t] = payment;
         delete next[`x:${t}`];
       }
+    }
+    // She made her own Shopping on one phone before the app had one: keep hers, unless the app's is in use.
+    const entries = Object.entries(next) as [string, any][];
+    if (entries.some(([k, c]) => k.startsWith('c:own-') && isShopping(c)) && !entries.some(([k, t]) => /^[tr]:/.test(k) && t.categoryId === 'shopping')) {
+      delete next['c:shopping'];
     }
     // One side may have deleted a category the other was still using.
     for (const [key, item] of Object.entries(next) as [string, Transaction][]) {

@@ -180,12 +180,13 @@ export async function saveCopy(text: string, id?: string): Promise<string> {
   return (await reply.json()).id;
 }
 
-/** Only to show which Gmail is used. The backup works without it. */
-export async function whoIsIt(): Promise<string> {
+/** To show which Gmail is used and greet her by name. The backup works without it. */
+export async function whoIsIt(): Promise<{ email: string; name: string }> {
   try {
-    const reply = await call('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');
-    return (await reply.json()).user?.emailAddress ?? '';
+    const reply = await call('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)');
+    const { user } = await reply.json();
+    return { email: user?.emailAddress ?? '', name: user?.displayName ?? '' };
   } catch {
-    return '';
+    return { email: '', name: '' };
   }
 }

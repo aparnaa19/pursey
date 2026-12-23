@@ -1,4 +1,4 @@
-import { mdiChevronRight, mdiCloudUploadOutline, mdiCurrencyUsd, mdiLogout, mdiPalette, mdiShape, mdiShareVariant, mdiStar } from '@mdi/js';
+import { mdiAccountHeart, mdiChevronRight, mdiCloudUploadOutline, mdiCurrencyUsd, mdiLogout, mdiPalette, mdiShape, mdiShareVariant, mdiStar } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { BackupReminder } from '../BackupReminder';
@@ -7,6 +7,7 @@ import { REPO_URL } from '../project';
 import { Badge, Icon } from '../Icon';
 import { LogOutSheet } from '../LogOut';
 import { useLook } from '../look';
+import { NameSheet } from '../NameSheet';
 import { paths } from '../router';
 import { link } from '../sync';
 
@@ -27,7 +28,8 @@ async function shareApp(): Promise<string> {
 
 export function SettingsScreen({ onTryingOver }: { onTryingOver: () => void }) {
   const account = useLiveQuery(link);
-  const { currency } = useLook();
+  const { currency, name } = useLook();
+  const [naming, setNaming] = useState(false);
   const [shared, setShared] = useState('');
   const [leaving, setLeaving] = useState(false);
 
@@ -38,6 +40,13 @@ export function SettingsScreen({ onTryingOver }: { onTryingOver: () => void }) {
       </header>
 
       <BackupReminder />
+
+      <button className="card row choose-link card-button" onClick={() => setNaming(true)}>
+        <Badge path={mdiAccountHeart} colour="var(--rose)" />
+        <strong className="row-main">Your name<small>{name || 'So I can greet you'}</small></strong>
+        <Icon path={mdiChevronRight} />
+      </button>
+      {naming && <NameSheet onClose={() => setNaming(false)} />}
 
       <a className="card row choose-link" href={paths.appearance}>
         <Badge path={mdiPalette} colour="var(--rose)" />

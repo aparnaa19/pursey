@@ -9,14 +9,14 @@ vi.hoisted(() => {
 });
 
 // A pretend Google Drive with one private file per Gmail.
-const drive = vi.hoisted(() => ({ file: null as null | { id: string; text: string }, saves: 0, broken: false }));
+const drive = vi.hoisted(() => ({ file: null as null | { id: string; text: string }, saves: 0, broken: false, name: '' }));
 vi.mock('../src/google', () => ({
   googleReady: true,
   signedIn: () => true,
   signIn: async () => {},
   signOut: () => {},
   GoogleProblem: class extends Error {},
-  whoIsIt: async () => 'fake@example.com',
+  whoIsIt: async () => ({ email: 'fake@example.com', name: drive.name }),
   findCopy: async () => drive.file && { ...drive.file },
   saveCopy: async (text: string, id?: string) => {
     if (drive.broken) throw new Error('no internet');
@@ -52,7 +52,7 @@ async function newPhone() {
 }
 
 beforeEach(async () => {
-  Object.assign(drive, { file: null, saves: 0, broken: false });
+  Object.assign(drive, { file: null, saves: 0, broken: false, name: '' });
   await db.delete();
   await db.open();
   changeLook(DEFAULT_LOOK);
@@ -181,7 +181,7 @@ it('logs out and back in without losing anything', async () => {
   const before = await takeItems();
   await logOut();
   expect(await db.transactions.count()).toBe(0);
-  expect(await db.categories.count()).toBe(12);
+  expect(await db.categories.count()).toBe(13);
   expect(await db.sync.count()).toBe(0);
   expect(await logIn()).toBe('Welcome back! 1 payment here');
   expect(await takeItems()).toEqual(before);
@@ -237,4 +237,34 @@ it('replaces an unreadable copy with nothing: it stops instead', async () => {
   await cash('here');
   await expect(syncNow()).rejects.toThrow();
   expect(drive.file.text).toBe('{"half');
+});
+
+it('greets her by the name on her Google account, until she types another', async () => {
+  changeLook({ name: undefined });
+  drive.name = 'Test Q Person';
+  await logIn();
+  expect(getLook().name).toBe('Test');
+  expect(await needsSaving()).toBe(false);
+  changeLook({ name: 'Tess' });
+  await syncNow();
+  expect(getLook().name).toBe('Tess');
+  await logOut();
+  expect(getLook().name).toBeUndefined(); // The next person on this phone isn't called Tess.
+  await logIn();
+  expect(getLook().name).toBe('Tess');
+});
+
+it('does not end up with two Shopping categories', async () => {
+  const other = await newPhone();
+  await db.categories.delete('shopping');
+  const own = await addCategory({ name: 'Shopping', icon: 'bag', colour: '#3fae9f' });
+  const copy = await takeItems();
+  await other();
+  await bringIn(copy);
+  expect((await db.categories.toArray()).filter((c) => c.name === 'Shopping').map((c) => c.id)).toEqual([own]);
+
+  await db.categories.add({ id: 'shopping', name: 'Shopping', order: 3.5 });
+  await cash('in use', 'shopping');
+  await bringIn(copy);
+  expect((await db.categories.toArray()).filter((c) => c.name === 'Shopping')).toHaveLength(2); // Never drops one with payments in it.
 });

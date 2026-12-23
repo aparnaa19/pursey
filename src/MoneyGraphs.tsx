@@ -2,7 +2,7 @@ import { mdiChevronRight } from '@mdi/js';
 import { useLayoutEffect, useRef } from 'react';
 import { db } from './db';
 import { Icon } from './Icon';
-import { ALL, monthLabel, monthOf, monthsBetween, shiftMonth, today } from './lib/dates';
+import { ALL, daysOf, monthLabel, monthOf, monthsBetween, shiftMonth, today, touches } from './lib/dates';
 import { formatPaise, formatShort } from './lib/money';
 import { summarise, type MonthSummary } from './lib/totals';
 import { paths } from './router';
@@ -18,16 +18,19 @@ export const measureAmount = (what: Measure, amount: number) =>
 
 export type MonthTotals = { month: string; summary: MonthSummary };
 
-/** Six months ending now, or ending at the chosen month when that is further back. For everything together, up to a year. */
+/** Six months ending now, or ending at the chosen dates when those are further back. For longer periods, up to a year. */
 export async function loadMonths(month: string): Promise<MonthTotals[]> {
   const now = monthOf(today());
-  let last = month > shiftMonth(now, -6) ? now : month;
+  const chosen = daysOf(month);
+  const [start, end] = [monthOf(chosen.from), monthOf(chosen.to)];
+  let last = end > shiftMonth(now, -6) ? now : end;
   let first = shiftMonth(last, -5);
+  if (month !== ALL && start < first) first = start < shiftMonth(last, -11) ? shiftMonth(last, -11) : start;
   if (month === ALL) {
     const [oldest, newest] = await Promise.all([db.transactions.orderBy('date').first(), db.transactions.orderBy('date').last()]);
     if (newest && monthOf(newest.date) < shiftMonth(now, -5)) last = monthOf(newest.date);
-    const [yearAgo, start] = [shiftMonth(last, -11), oldest ? monthOf(oldest.date) : last];
-    if (start < first) first = start < yearAgo ? yearAgo : start;
+    const [yearAgo, oldestMonth] = [shiftMonth(last, -11), oldest ? monthOf(oldest.date) : last];
+    if (oldestMonth < first) first = oldestMonth < yearAgo ? yearAgo : oldestMonth;
   }
   const months = monthsBetween(first, last);
   const all = await db.transactions.where('date').between(months[0], `${last}-31`, true, true).toArray();
@@ -59,7 +62,7 @@ export function MoneyCards({ months, month, summary }: { months: MonthTotals[]; 
             </span>
             <span className={`mini${months.length > 6 ? ' mini-many' : ''}${month === ALL ? ' mini-all' : ''}`} aria-hidden="true">
               {months.map((m, i) => (
-                <span key={m.month} className={m.month === month ? 'mini-now' : undefined}>
+                <span key={m.month} className={month !== ALL && touches(month, m.month) ? 'mini-now' : undefined}>
                   <span className="up" style={{ height: up }}>
                     {amounts[i] > 0 && <i style={{ height: bars[i] }} />}
                   </span>
@@ -97,7 +100,7 @@ export function MoneyGraph({ months, month, what, onPick }: { months: MonthTotal
         <button
           key={m.month}
           aria-label={`${monthLabel(m.month)}, ${measureLabel(what, amounts[i])} ${measureAmount(what, amounts[i])}`}
-          aria-current={m.month === month || undefined}
+          aria-current={(month !== ALL && touches(month, m.month)) || undefined}
           onClick={() => onPick(m.month)}
         >
           <span className="up" style={{ height: up + 20 }}>

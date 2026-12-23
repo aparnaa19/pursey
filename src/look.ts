@@ -1,14 +1,15 @@
-// How the app looks: colour, light or dark, font, and whether money is shown in ₹ or $. Kept in localStorage, not the database,
+// Her choices about the app: colour, light or dark, font, ₹ or $, and what to call her. Kept in localStorage, not the database,
 // so it can be applied before the first screen is drawn.
 import { useSyncExternalStore } from 'react';
+import { cleanName } from './lib/hello';
 import { isRate, showMoneyIn, USUAL_RATE } from './lib/money';
 
 export const THEMES = [
-  { id: 'pink', name: 'Pink', colour: '#f0779a', bar: '#ffdfe7' },
-  { id: 'lavender', name: 'Lavender', colour: '#a98ae0', bar: '#ebe2fb' },
-  { id: 'peach', name: 'Peach', colour: '#f2936a', bar: '#ffe4d6' },
-  { id: 'mint', name: 'Mint', colour: '#5dbd96', bar: '#d3f0e2' },
-  { id: 'sky', name: 'Sky', colour: '#6aaee6', bar: '#d8eafb' },
+  { id: 'pink', name: 'Pink', colour: '#eeb4c0', bar: '#f9e6ea' },
+  { id: 'lavender', name: 'Lavender', colour: '#cbbce8', bar: '#ede8f7' },
+  { id: 'peach', name: 'Peach', colour: '#f0c0a6', bar: '#faeae1' },
+  { id: 'mint', name: 'Mint', colour: '#a9d6c1', bar: '#e2f1ea' },
+  { id: 'sky', name: 'Sky', colour: '#abcdea', bar: '#e3eef7' },
 ] as const;
 
 export const FONTS = [
@@ -32,6 +33,8 @@ export interface Look {
   currency?: 'usd';
   /** Rupees for one dollar. Not set = the usual rate. */
   rate?: number;
+  /** What to call her. Not set = not asked yet. Empty = no name, please. */
+  name?: string;
 }
 
 const KEY = 'look';
@@ -50,6 +53,7 @@ export function cleanLook(saved: any): Look {
   if (has(FONTS, saved?.font)) look.font = saved.font;
   if (saved?.currency === 'usd') look.currency = 'usd';
   if (isRate(saved?.rate)) look.rate = saved.rate;
+  if (typeof saved?.name === 'string') look.name = cleanName(saved.name);
   return look;
 }
 
@@ -74,7 +78,7 @@ function apply() {
   root.style.setProperty('--font', FONTS.find((f) => f.id === look.font)!.family);
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', dark ? '#2f2329' : THEMES.find((t) => t.id === look.theme)!.bar);
+    ?.setAttribute('content', dark ? '#33292c' : THEMES.find((t) => t.id === look.theme)!.bar);
 }
 
 export function startLook() {

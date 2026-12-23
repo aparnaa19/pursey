@@ -14,6 +14,7 @@ I started it for a friend who wanted something simple and nice to look at, not a
 
 - **Reads bank, card and Google Pay statements (PDF).** For banks, it finds the columns by their headings, so it isn't tied to one bank, and checks its reading against the running balance when there is one. Locked PDFs work too.
 - **Sorts your spending.** It knows many Indian and US shops. For the rest it asks once and remembers.
+- **Opens on last month,** and shows any other month, any range of days, or everything.
 - **Shows credited, saved and spent** as separate graphs. Tap one to see what's behind it.
 - **Answers questions** such as "Did I get the refund for my 25th November purchase?" This is plain code, not an AI service, so your question stays on the phone.
 - **Counts each UPI payment once,** even when it is in both your Google Pay and bank statements.

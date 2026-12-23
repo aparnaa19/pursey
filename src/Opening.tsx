@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react';
+import { hello } from './lib/hello';
+import { getLook } from './look';
 import { Purse } from './Purse';
-
-function greeting() {
-  const hour = new Date().getHours();
-  return hour < 4 ? 'Hello, night owl!' : hour < 12 ? 'Good morning!' : hour < 17 ? 'Good afternoon!' : 'Good evening!';
-}
 
 /** The first thing she sees: the purse wakes up and catches some coins. A tap skips it. */
 export function Opening({ onDone }: { onDone: () => void }) {
@@ -34,7 +31,7 @@ export function Opening({ onDone }: { onDone: () => void }) {
         <Purse mood={stage === 'asleep' ? 'sleepy' : 'happy'} size={168} />
       </div>
       <p className="opening-name">Pursey</p>
-      <p>{greeting()}</p>
+      <p>{hello(getLook().name)}!</p>
     </div>
   );
 }

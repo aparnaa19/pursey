@@ -6,6 +6,7 @@ import { db } from './db';
 import { installed, phone } from './device';
 import { returned } from './google';
 import { SavedCategories } from './Icon';
+import { monthOf } from './lib/dates';
 import { useLook } from './look';
 import { Opening } from './Opening';
 import { Purse } from './Purse';
@@ -127,12 +128,13 @@ export function App() {
           credit={route.credit === true}
           id={route.id}
           startDate={route.date}
-          onDone={(text) => {
+          onDone={(text, date) => {
             setMessage(text);
             // Changing an entry, or adding from the calendar, returns to where she was.
             if (!location.hash.startsWith(paths.cash())) return; // She has already gone somewhere else.
-            if (route.id || route.date || route.credit) goBack();
-            else goHome();
+            if (route.id || route.date) goBack();
+            else if (route.credit) replaceWith(paths.money('credited', monthOf(date)));
+            else replaceWith(paths.home(monthOf(date))); // Where the new entry is.
           }}
         />
       )}

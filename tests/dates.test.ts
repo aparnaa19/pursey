@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  addDays, dateLabel, isRealDate, longDateLabel, monthGrid, monthLabel, monthsBetween, shiftMonth, toIsoDate,
+  addDays, dateLabel, daysOf, isPeriod, isRealDate, periodFrom, periodLabel, touches, longDateLabel, monthGrid, monthLabel, monthsBetween, shiftMonth, toIsoDate,
 } from '../src/lib/dates';
 
 it('uses the local day, even just after midnight', () => {
@@ -41,4 +41,25 @@ it('lists months across years', () => {
 
 it('writes the full day', () => {
   expect(longDateLabel('2026-12-22')).toBe('Tuesday, 22 December 2026');
+});
+
+it.each([
+  ['all', 'All months'], ['2026-11', 'November 2026'], ['2026-11-05_2026-11-05', '5 Nov 2026'], ['2026-11-05_2026-11-09', '5 to 9 Nov 2026'],
+  ['2026-10-28_2026-11-03', '28 Oct to 3 Nov 2026'], ['2025-12-28_2026-01-03', '28 Dec 2025 to 3 Jan 2026'], ['2026-10-01_2026-12-31', 'Oct to Dec 2026'],
+  ['2025-12-01_2026-02-28', 'Dec 2025 to Feb 2026'], ['2026-01-01_2026-12-31', '2026'],
+])('names the period %s', (period, label) => {
+  expect(isPeriod(period)).toBe(true);
+  expect(periodLabel(period)).toBe(label);
+});
+
+it.each(['', 'home', '2026-13', '2026-11-09_2026-11-05', '2026-02-30_2026-03-01', '2026-11-05', '2026-11-05_', '2026-11-05_2026-11-06_2026-11-07'])('rejects the period "%s"', (text) => {
+  expect(isPeriod(text)).toBe(false);
+});
+
+it('makes whole months out of days', () => {
+  expect(periodFrom('2026-11-05', '2026-11-09')).toBe('2026-11');
+  expect(periodFrom('2026-11-05', '2027-02-09')).toBe('2026-11-01_2027-02-28');
+  expect(daysOf('2028-02')).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+  expect(touches('2026-10-28_2026-11-03', '2026-11')).toBe(true);
+  expect(touches('2026-10-28_2026-11-03', '2026-12')).toBe(false);
 });

@@ -1,17 +1,18 @@
 import { mdiArrowLeft } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, transactionsInMonth } from '../db';
+import { db, transactionsIn } from '../db';
 import { CategoryIcon, Icon } from '../Icon';
-import { dateLabel, monthLabel } from '../lib/dates';
+import { dateLabel } from '../lib/dates';
 import { formatPaise, worth } from '../lib/money';
 import { PaymentList } from '../PaymentRow';
-import { goBack } from '../router';
+import { PeriodPill } from '../PeriodPill';
+import { goBack, paths, replaceWith } from '../router';
 import { categoryName } from './Home';
 
 export function CategoryScreen({ month, categoryId }: { month: string; categoryId: string | null }) {
   const data = useLiveQuery(async () => {
     const [transactions, categories] = await Promise.all([
-      transactionsInMonth(month),
+      transactionsIn(month),
       db.categories.toArray(),
     ]);
     return {
@@ -33,11 +34,11 @@ export function CategoryScreen({ month, categoryId }: { month: string; categoryI
         </button>
         <h1>{data.name}</h1>
       </header>
+      <div className="pill-line"><PeriodPill period={month} onPick={(m) => replaceWith(paths.category(m, categoryId))} /></div>
       <div className="category-total">
         <CategoryIcon id={categoryId} />
         <p>
           <strong>{formatPaise(total)}</strong>
-          <small>{monthLabel(month)}</small>
         </p>
       </div>
       {data.payments.length === 0 && <p className="blank">Nothing here now.</p>}

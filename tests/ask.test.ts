@@ -132,3 +132,10 @@ describe('parsePeriod', () => {
     expect(parsePeriod('may i see amazon', NOW).period).toBeNull();
   });
 });
+
+it('knows the Shopping category, and still answers when it is gone', () => {
+  const bought = [...data.transactions, t('2026-12-06', 'spend', 640, 'Fake Store', 'shopping')];
+  expect(ask('how much did I spend on shopping this month', { ...data, transactions: bought }).text).toContain('₹640');
+  const without = data.categories.filter((c) => c.id !== 'shopping');
+  expect(ask('how much shopping did I do this month', { ...data, categories: without }).text).toMatch(/^You spent/);
+});

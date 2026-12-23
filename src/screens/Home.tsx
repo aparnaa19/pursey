@@ -1,51 +1,61 @@
-import { mdiCalendarMonth, mdiChevronDown, mdiChevronRight } from '@mdi/js';
+import { mdiCalendarMonth, mdiChevronRight } from '@mdi/js';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, transactionsInMonth } from '../db';
+import { useState, type CSSProperties } from 'react';
+import { db, transactionsIn, usualPeriod } from '../db';
 import { Badge, CategoryIcon, Icon, useCategoryLook } from '../Icon';
 import { KINDS } from '../kinds';
-import { ALL, monthLabel, monthOf, today } from '../lib/dates';
+import { ALL, isRealMonth, lastMonth, monthOf, periodLabel, today } from '../lib/dates';
+import { hello } from '../lib/hello';
 import { formatPaise } from '../lib/money';
 import { summarise, type MonthSummary } from '../lib/totals';
+import { useLook } from '../look';
 import { loadMonths, MoneyCards } from '../MoneyGraphs';
+import { NameSheet } from '../NameSheet';
+import { PeriodPill } from '../PeriodPill';
 import { Purse } from '../Purse';
-import { paths } from '../router';
+import { paths, replaceWith } from '../router';
 import { Slow } from '../Slow';
 import { UploadedCard } from '../UploadedCard';
 
-export function Home({ month }: { month: string }) {
+export function Home({ month: asked }: { month: string | null }) {
   const data = useLiveQuery(async () => {
-    const [transactions, categories, months, toChoose] = await Promise.all([
-      transactionsInMonth(month),
+    const month = asked ?? (await usualPeriod());
+    const [transactions, categories, months, toChoose, total] = await Promise.all([
+      transactionsIn(month),
       db.categories.toArray(),
       loadMonths(month),
       db.transactions.filter((t) => t.kind === 'spend' && t.categoryId === null).count(),
+      db.transactions.count(),
     ]);
     return {
+      asked,
       month,
       count: transactions.length,
+      total,
       toChoose,
       months,
       summary: summarise(transactions),
       names: new Map(categories.map((c) => [c.id, c.name])),
     };
-  }, [month]);
+  }, [asked]);
 
-  const summary = data?.month === month ? data.summary : null;
+  const month = data?.asked === asked ? data.month : asked ?? lastMonth();
+  const summary = data?.asked === asked ? data.summary : null;
 
   return (
     <main className="screen">
       <header className="hero">
-        <h1>
+        <div className="hero-top">
+          <Greeting />
           <a
-            className="month-pill"
-            href={month === ALL || month === monthOf(today()) ? paths.calendar(monthOf(today()), today()) : paths.calendar(month)}
-            aria-label={`${monthLabel(month)}. Open calendar`}
+            className="icon-button"
+            href={isRealMonth(month) && month !== monthOf(today()) ? paths.calendar(month) : paths.calendar(monthOf(today()), today())}
+            aria-label="Open calendar"
           >
             <Icon path={mdiCalendarMonth} />
-            {monthLabel(month)}
-            <Icon path={mdiChevronDown} />
           </a>
-        </h1>
+        </div>
+        <h1><PeriodPill period={month} onPick={(m) => replaceWith(paths.home(m))} /></h1>
         {summary && (
           <div className="spent">
             <p>
@@ -72,8 +82,10 @@ export function Home({ month }: { month: string }) {
 
       {data && summary && data.count === 0 && (
         <div className="blank">
-          <h2>Nothing here yet</h2>
-          <p>Tap Upload to add a statement, or Add cash for what you spent in cash.</p>
+          <h2>{data.total > 0 ? `Nothing in ${periodLabel(month)}` : 'Nothing here yet'}</h2>
+          {data.total > 0 && month !== ALL
+            ? <button className="button button-soft see-all" onClick={() => replaceWith(paths.home(ALL))}>See all months</button>
+            : <p>Tap Upload to add a statement, or Add cash for what you spent in cash.</p>}
         </div>
       )}
       {data && summary && data.count > 0 && (
@@ -83,6 +95,19 @@ export function Home({ month }: { month: string }) {
         </>
       )}
     </main>
+  );
+}
+
+function Greeting() {
+  const { name } = useLook();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      {name === undefined
+        ? <button className="greeting" onClick={() => setAsking(true)}>{hello()}! <u>What’s your name?</u></button>
+        : <p className="greeting">{hello(name)}</p>}
+      {asking && <NameSheet onClose={() => setAsking(false)} />}
+    </>
   );
 }
 
@@ -116,8 +141,8 @@ function Categories({
                   className="bar"
                   style={{
                     width: `${(totalPaise / biggest) * 100}%`,
-                    background: look(categoryId).colour,
-                  }}
+                    '--c': look(categoryId).colour,
+                  } as CSSProperties}
                 />
               </span>
             </a>

@@ -79,7 +79,7 @@ export function parseQuestion(question: string, data: AskData): (Query & { probl
     .trim();
   const { period, problem, rest } = parsePeriod(text, data.now);
   const asked = INTENTS.find(([, pattern]) => pattern.test(rest))?.[0];
-  const words = rest.split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w) && !/^\d+$/.test(w));
+  const words = rest.split(/[^a-z0-9]+/).filter((w) => w.length > 1 && (!STOP.has(w) || (w === 'shopping' && data.categories.some((c) => /\bshopping\b/i.test(c.name)))) && !/^\d+$/.test(w));
 
   const { subject, understood } = findSubject(words, data);
   if (!asked && !understood && (words.length > 0 || (!period && !problem))) return null;

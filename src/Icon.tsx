@@ -21,6 +21,7 @@ const LOOKS: Record<string, [icon: string, colour: string]> = {
   groceries: [mdiBasket, '#62b05c'],
   beauty: [mdiLipstick, '#e5659b'],
   clothes: [mdiTshirtCrew, '#9d7ad9'],
+  shopping: [mdiShopping, '#c98a4b'],
   travel: [mdiBus, '#4f9fdb'],
   bills: [mdiLightningBolt, '#dda11f'],
   health: [mdiMedicalBag, '#e46b6b'],

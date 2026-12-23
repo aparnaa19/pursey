@@ -1,8 +1,6 @@
 import type { Category, PayeeRule, Transaction } from '../db';
 import { spaced } from './payee';
 
-// Shops that sell almost anything (Amazon, Flipkart, Meesho) are left out on purpose:
-// the name alone does not say what was bought, so she chooses once and it is remembered.
 const BRANDS: Record<string, string> = {
   food: `swiggy, zomato, eatclub, eatsure, faasos, behrouz, dominos, pizza hut, kfc, mcdonalds, burger king, subway,
     starbucks, cafe coffee day, chaayos, third wave coffee, blue tokai, barbeque nation, haldirams, saravana bhavan, a2b,
@@ -10,7 +8,7 @@ const BRANDS: Record<string, string> = {
     grubhub, chipotle, taco bell, panda express, wendys, chick fil a, tim hortons, popeyes, panera`,
   groceries: `dmart, d mart, avenue supermarts, bigbasket, big basket, blinkit, grofers, zepto, instamart, swiggy instamart,
     jiomart, reliance fresh, reliance smart, spencers, natures basket, licious, country delight, milkbasket, ratnadeep,
-    nilgiris, kpn fresh, pazhamudir, more retail, more supermarket, heritage fresh, jewel osco, metro market, whole foods,
+    nilgiris, kpn fresh, pazhamudir, more retail, more supermarket, heritage fresh, amazon fresh, flipkart minutes, jewel osco, metro market, whole foods,
     trader joes, aldi, kroger, safeway, costco, sams club, walmart, wal mart, marianos, patel brothers, instacart, publix,
     h e b, food 4 less, petes fresh market`,
   beauty: `nykaa, purplle, sugar cosmetics, mamaearth, minimalist, lakme, vlcc, naturals salon, green trends, tira beauty,
@@ -18,6 +16,8 @@ const BRANDS: Record<string, string> = {
   clothes: `myntra, ajio, max fashion, pantaloons, westside, zudio, lifestyle stores, shoppers stop, h m, zara, uniqlo,
     fabindia, biba, libas, bata, metro shoes, pothys, chennai silks, nalli, rmkv, saravana selvarathnam, trends, savana,
     snitch, old navy, tj maxx, marshalls, ross dress for less, nordstrom, forever 21, nike, adidas`,
+  // Including shops that sell almost anything.
+  shopping: `amazon, amzn, flipkart, meesho, snapdeal, tata cliq, croma, reliance digital, vijay sales, miniso, etsy, ebay, best buy, temu`,
   travel: `uber, ola, olacabs, ola cabs, rapido, namma yatri, irctc, redbus, makemytrip, goibibo, cleartrip, ixigo,
     easemytrip, yatra, indigo, interglobe aviation, air india, akasa air, spicejet, oyo, indian oil, indianoil, iocl, hpcl,
     bharat petroleum, bpcl, fastag, chennai metro, namma metro, delhi metro, dmrc, bmtc, ksrtc, tnstc, lyft, amtrak,
@@ -29,7 +29,7 @@ const BRANDS: Record<string, string> = {
     dr lal pathlabs, thyrocare, walgreens, cvs, cvs pharmacy`,
   home: `ikea, pepperfry, urban ladder, home centre, nobroker, homelane, asian paints, home depot, lowes`,
   entertainment: `bookmyshow, pvr, inox, cinepolis, netflix, hotstar, jiohotstar, sonyliv, zee5, spotify, gaana, youtube premium,
-    steam games, playstation, amc theatres, hulu, disney plus`,
+    amazon prime, prime video, steam games, playstation, amc theatres, hulu, disney plus`,
   gifts: `ferns n petals, fnp, igp, archies, floweraura, winni`,
 };
 
@@ -40,6 +40,7 @@ const WORDS: Record<string, string> = {
     vegetables, fruits, fresh market, milk, dairy`,
   beauty: `salon, saloon, parlour, parlor, beauty, cosmetics, skincare, spa`,
   clothes: `boutique, textile, textiles, garments, sarees, silks, tailor, tailors, footwear, fashions, readymades, apparel`,
+  shopping: `electronics, stationery, stationers, book store, bookstore, department store, departmental store`,
   travel: `petrol, petroleum, fuel, fuels, fuel station, filling station, travels, cabs, taxi, parking, toll, toll plaza, metro rail,
     railway, railways, airlines, flights`,
   bills: `electricity, recharge, broadband, water board, postpaid, prepaid`,
@@ -136,11 +137,11 @@ export function ownCategory(t: Transaction, categories: Category[]): string | nu
 /** The category this payee clearly belongs to, or null. A person's name never matches anything. */
 export const knownCategory = (t: Transaction): string | null => known(t)?.id ?? null;
 
-// Shops with no category of their own, because they sell almost anything.
-const SELLS_ANYTHING = /\b(?:amazon|flipkart|meesho|snapdeal|tata cliq|reliance retail)\b/i;
+// Also shops, though not in the lists above.
+const OTHER_SHOPS = /\breliance retail\b/i;
 
 /** Money back from a shop is a refund. From anyone else it is simply money received. */
-export const isShop = (name: string) => SELLS_ANYTHING.test(name) || BRAND_LIST.some(([phrase]) => spaced(name).includes(phrase));
+export const isShop = (name: string) => OTHER_SHOPS.test(name) || BRAND_LIST.some(([phrase]) => spaced(name).includes(phrase));
 
 function known(t: Transaction): { phrase: string; id: string } | null {
   const name = spaced(t.payee);

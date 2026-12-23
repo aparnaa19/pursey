@@ -2,7 +2,7 @@ import { useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { addFile, toTransactions, undoUpload } from '../importer';
-import { dateLabel } from '../lib/dates';
+import { dateLabel, periodFrom } from '../lib/dates';
 import { formatPaise, USUAL_RATE } from '../lib/money';
 import { readStatement } from '../lib/statement';
 import { KINDS } from '../kinds';
@@ -20,6 +20,12 @@ const PROBLEMS = {
   'no-text': 'This looks like a photo or scan, so I can’t read it. Please use the PDF downloaded from the bank.',
   'no-table': 'I couldn’t find the list of payments in this file.',
 };
+
+/** Home, showing the months these files cover. */
+function homeFor(results: FileResult[]): string {
+  const dates = results.flatMap((r) => ('read' in r ? r.read.rows.map((row) => row.date) : [])).sort();
+  return paths.home(dates.length > 0 ? periodFrom(dates[0], dates[dates.length - 1]) : undefined);
+}
 
 export function UploadScreen() {
   const [reading, setReading] = useState('');
@@ -73,7 +79,7 @@ export function UploadScreen() {
     setUploaded(done);
     // Home shows what was added. Stay here only when a file needs her attention.
     // If she has already gone somewhere else, leave her there.
-    if (location.hash === paths.upload && done.every((r) => 'read' in r && r.added.length + r.already > 0)) replaceWith(paths.home());
+    if (location.hash === paths.upload && done.every((r) => 'read' in r && r.added.length + r.already > 0)) replaceWith(homeFor(done));
   }
 
   async function undo() {
@@ -106,7 +112,7 @@ export function UploadScreen() {
 
       {!reading && (
         <div className="upload-actions">
-          {results.length > 0 && <a className="button" href={paths.home()}>Go to Home</a>}
+          {results.length > 0 && <a className="button" href={homeFor(results)}>Go to Home</a>}
           {needsChoice > 0 && (
             <a className="button button-soft" href={paths.choose}>
               Needs your choice ({needsChoice})

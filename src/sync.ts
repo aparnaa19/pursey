@@ -3,7 +3,9 @@ import { liveQuery } from 'dexie';
 import { bringIn, countPayments, fromText, numberOf, takeItems, toText } from './backup';
 import { db } from './db';
 import { findCopy, googleReady, GoogleProblem, saveCopy, signedIn, whoIsIt } from './google';
+import { firstName } from './lib/hello';
 import { sameItems, withoutGone } from './lib/merge';
+import { changeLook, getLook } from './look';
 
 export const link = async () => {
   return (await db.sync.get('google')) ?? null;
@@ -35,10 +37,16 @@ async function run() {
     throw new GoogleProblem('Google is still catching up. Nothing was lost. Please try again in a minute.');
   }
   const items = await bringIn(copy ?? {}, base);
+  const who = await whoIsIt();
+  // Only until she has a name here, so one she typed herself is never replaced.
+  if (getLook().name === undefined && who.name) {
+    changeLook({ name: firstName(who.name) });
+    items.look = { ...getLook() };
+  }
   const unchanged = copy && sameItems(copy, items);
   if (!unchanged) number++;
   const fileId = unchanged ? file!.id : await saveCopy(toText(items, number), file?.id);
-  const email = (await whoIsIt()) || (base && last?.email) || '';
+  const email = who.email || (base && last?.email) || '';
   await db.sync.put({ id: 'google', fileId, items: withoutGone(items), email, at: Date.now(), number });
   return { found: copy !== null, payments: countPayments(items) };
 }

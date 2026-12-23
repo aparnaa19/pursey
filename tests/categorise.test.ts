@@ -35,6 +35,9 @@ describe('known shops and clear words', () => {
     ['UPI/411111111111/DR/SRI FAKE MEDICALS/SBI/x@okfake', 'health'],
     ['UPI/411111111111/DR/FAKE BOUTIQUE/SBI/x@okfake', 'clothes'],
     ['UPI/411111111111/DR/FAKE BAKERY/SBI/x@okfake', 'food'],
+    ['UPI/411111111111/DR/AMAZON/HDFC/x@okfake', 'shopping'],
+    ['FLIPKART 06/04 PURCHASE', 'shopping'],
+    ['AMAZON FRESH 06/04 PURCHASE', 'groceries'],
     ['UBER EATS 06/04 PURCHASE', 'food'],
     ['UBER TRIP 06/04 PURCHASE', 'travel'],
   ])('%s -> %s', (text, id) => expect(guess(text)).toBe(id));
@@ -43,7 +46,6 @@ describe('known shops and clear words', () => {
     'UPI/411111111111/DR/TEST PERSON/HDFC/testperson@okfake',
     'UPI/411111111111/DR/OLAVU KUMAR/HDFC/x@okfake',
     'UPI/411111111111/DR/JIOTHI BAKER/HDFC/x@okfake',
-    'UPI/411111111111/DR/AMAZON/HDFC/x@okfake',
     'Zelle Payment To Test Friend Abc1xyz2H93',
   ])('never guesses: %s', (text) => expect(guess(text)).toBeNull());
 });

@@ -1,13 +1,14 @@
 // Screens live in the address (#/...), so the phone's own Back button works.
 import { useSyncExternalStore } from 'react';
-import { ALL, isRealDate, isRealMonth, monthOf, today } from './lib/dates';
+import { isPeriod, isRealDate, isRealMonth, lastMonth, monthOf, today } from './lib/dates';
 import type { TransactionKind } from './db';
 import type { Measure } from './MoneyGraphs';
 
 export type OtherKind = Exclude<TransactionKind, 'spend'>;
 
 export type Route =
-  | { screen: 'home'; month: string }
+  /** month: which dates to show. One month, a range of days or everything: see dates.ts. null = the usual, last month. */
+  | { screen: 'home'; month: string | null }
   | { screen: 'upload' }
   | { screen: 'settings' }
   | { screen: 'ask' }
@@ -42,7 +43,8 @@ export const paths = {
   kind: (month: string, kind: OtherKind) => `#/kind/${month}/${kind}`,
   addCredit: '#/cash/credit',
   money: (what: Measure, month: string) => `#/money/${month}/${what}`,
-  home: (month: string = ALL) => `#/home/${month}`,
+  /** Without a month, Home shows last month. */
+  home: (month?: string) => (month ? `#/home/${month}` : '#/home'),
   category: (month: string, categoryId: string | null) =>
     `#/category/${month}/${encodeURIComponent(categoryId ?? NONE)}`,
   calendar: (month: string, day?: string) => `#/calendar/${month}${day ? '/' + day : ''}`,
@@ -66,8 +68,7 @@ function parse(hash: string): Route {
   if (screen === 'calendar') {
     return { screen, month: a && isRealMonth(a) ? a : monthOf(today()), day: b && isPastDay(b) ? b : null };
   }
-  // Without a month, show everything together.
-  const month = a && isRealMonth(a) ? a : ALL;
+  const month = a && isPeriod(a) ? a : lastMonth();
   if (screen === 'money' && (b === 'credited' || b === 'saved' || b === 'spent')) return { screen, what: b, month };
   if (screen === 'kind' && (b === 'credit' || b === 'refund' || b === 'cashback' || b === 'atm' || b === 'not_spending')) {
     return { screen, month, kind: b };
@@ -75,7 +76,7 @@ function parse(hash: string): Route {
   if (screen === 'category' && b) {
     return { screen: 'category', month, categoryId: b === NONE ? null : decodeURIComponent(b) };
   }
-  return { screen: 'home', month };
+  return { screen: 'home', month: a && isPeriod(a) ? a : null };
 }
 
 function subscribe(onChange: () => void) {

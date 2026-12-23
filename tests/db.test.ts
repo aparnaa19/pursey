@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, expect, it } from 'vitest';
-import { addCash, db, deleteTransaction, transactionsInMonth, updateCash } from '../src/db';
+import { addCash, db, deleteTransaction, transactionsIn, updateCash, usualPeriod } from '../src/db';
+import { lastMonth, monthOf, today } from '../src/lib/dates';
 
 beforeEach(async () => {
   await db.delete();
@@ -10,11 +11,12 @@ beforeEach(async () => {
 
 const entry = { amountPaise: 2000, categoryId: 'groceries', date: '2026-12-22', note: ' milk ' };
 
-it('starts with the 12 categories in order', async () => {
+it('starts with the 13 categories in order', async () => {
   const names = (await db.categories.orderBy('order').toArray()).map((c) => c.name);
-  expect(names).toHaveLength(12);
+  expect(names).toHaveLength(13);
   expect(names[0]).toBe('Food & eating out');
-  expect(names.slice(10)).toEqual(['Miscellaneous', 'Other']);
+  expect(names.slice(3, 6)).toEqual(['Clothes', 'Shopping', 'Travel']);
+  expect(names.slice(11)).toEqual(['Miscellaneous', 'Other']);
 });
 
 it('saves a cash entry and keeps it after reopening', async () => {
@@ -46,7 +48,9 @@ it('finds only the chosen month', async () => {
   for (const date of ['2026-11-30', '2026-12-01', '2026-12-31', '2027-01-01']) {
     await addCash({ ...entry, date });
   }
-  expect((await transactionsInMonth('2026-12')).map((t) => t.date)).toEqual(['2026-12-01', '2026-12-31']);
+  expect((await transactionsIn('2026-12')).map((t) => t.date)).toEqual(['2026-12-01', '2026-12-31']);
+  expect((await transactionsIn('2026-11-30_2026-12-01')).map((t) => t.date)).toEqual(['2026-11-30', '2026-12-01']); // Both ends count.
+  expect(await transactionsIn('all')).toHaveLength(4);
 });
 
 it('refuses bad entries', async () => {
@@ -69,7 +73,7 @@ it('keeps everything when an older phone gets Miscellaneous', async () => {
   old.close();
 
   await db.open();
-  expect((await db.categories.orderBy('order').toArray()).map((c) => c.name)).toEqual(['My gifts', 'Miscellaneous', 'Other']);
+  expect((await db.categories.orderBy('order').toArray()).map((c) => c.name)).toEqual(['Shopping', 'My gifts', 'Miscellaneous', 'Other']);
   // Her own entry stays; the made-up one from testing goes.
   expect((await db.transactions.toArray()).map((t) => t.id)).toEqual(['x']);
   expect(await db.rules.count()).toBe(1);
@@ -81,4 +85,22 @@ it('adds money received without a category, and keeps it money received', async 
   await updateCash(id, { amountPaise: 80000, categoryId: null, date: '2026-12-22', note: 'Salary' });
   await expect(updateCash(id, { amountPaise: 1, categoryId: 'food', date: '2026-12-22', note: '' })).rejects.toThrow();
   expect(await db.transactions.get(id)).toMatchObject({ kind: 'credit', amountPaise: 80000 });
+});
+
+it('leaves a Shopping category she already made alone', async () => {
+  await db.delete();
+  const old = new Dexie('my-spending');
+  old.version(6).stores({ transactions: 'id, date', categories: 'id, order', rules: 'key', sync: 'id', files: 'id' });
+  await old.table('categories').bulkAdd([{ id: 'own-1', name: ' shopping', order: 12, own: true }, { id: 'other', name: 'Other', order: 11 }]);
+  old.close();
+  await db.open();
+  expect((await db.categories.toArray()).map((c) => c.id).sort()).toEqual(['other', 'own-1']);
+});
+
+it('Home opens on last month, or on the newest month when last month is empty', async () => {
+  expect(await usualPeriod()).toBe(lastMonth());
+  await addCash({ ...entry, date: today() });
+  expect(await usualPeriod()).toBe(monthOf(today()));
+  await addCash({ ...entry, date: `${lastMonth()}-05` });
+  expect(await usualPeriod()).toBe(lastMonth());
 });
