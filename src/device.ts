@@ -16,6 +16,18 @@ export function insideAnotherApp(agent: string, phone: Phone): boolean {
   return (phone === 'iphone' && !/Safari\//.test(agent)) || (phone === 'android' && /; wv\)/.test(agent));
 }
 
+/** The first button to tap on the way to Share. Safari keeps moving it, so the guide draws the one this iPhone has. */
+export type FirstTap = 'share' | 'dots' | 'lines' | 'top' | 'menu';
+
+export function firstTapFrom(agent: string): FirstTap {
+  if (/CriOS/.test(agent)) return 'top';
+  if (/FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo|Brave|YaBrowser/.test(agent)) return 'menu';
+  if (!/iPhone|iPod/.test(agent)) return 'top'; // iPad
+  // From 26 on, Safari no longer gives the real iOS version, only its own.
+  const version = Number(/Version\/(\d+)/.exec(agent)?.[1] ?? 0);
+  return version >= 27 ? 'lines' : version === 26 ? 'dots' : 'share';
+}
+
 export const phone = phoneFrom(navigator.userAgent, navigator.maxTouchPoints);
 export const installed =
   (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone)').matches;

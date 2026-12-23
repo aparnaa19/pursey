@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 
 vi.hoisted(() => { Object.assign(globalThis, { matchMedia: () => ({ matches: false }) }); });
-import { insideAnotherApp, phoneFrom } from '../src/device';
+import { firstTapFrom, insideAnotherApp, phoneFrom } from '../src/device';
 
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9';
@@ -18,4 +18,17 @@ it.each([
 ])('recognises %s', (_, agent, touch, phone, inside) => {
   expect(phoneFrom(agent, touch)).toBe(phone);
   expect(insideAnotherApp(agent, phoneFrom(agent, touch))).toBe(inside);
+});
+
+const NEW = IOS.replace('18_5', '18_7'); // What Safari 26 and later say, whatever the real version is.
+it.each([
+  ['iOS 18', `${IOS} Version/18.5 Mobile/15E148 Safari/604.1`, 'share'],
+  ['iOS 26', `${NEW} Version/26.2 Mobile/15E148 Safari/604.1`, 'dots'],
+  ['iOS 27', `${NEW} Version/27.1 Mobile/15E148 Safari/604.1`, 'lines'],
+  ['a later iOS', `${NEW} Version/28.0 Mobile/15E148 Safari/604.1`, 'lines'],
+  ['iPad', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15', 'top'],
+  ['Chrome', `${IOS} CriOS/140.0.0.0 Mobile/15E148 Safari/604.1`, 'top'],
+  ['Firefox', `${IOS} FxiOS/140.0 Mobile/15E148 Safari/605.1.15`, 'menu'],
+])('the install guide knows the first button on %s', (_, agent, tap) => {
+  expect(firstTapFrom(agent)).toBe(tap);
 });

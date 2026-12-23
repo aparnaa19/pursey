@@ -1,6 +1,9 @@
-import { mdiCheckCircle, mdiContentCopy, mdiDotsHorizontal, mdiDotsVertical, mdiExportVariant, mdiPlusBoxOutline } from '@mdi/js';
+import {
+  mdiArrowDownBold, mdiBookOpenOutline, mdiCheckboxMultipleBlankOutline, mdiCheckCircle, mdiChevronLeft, mdiChevronRight, mdiContentCopy,
+  mdiDotsHorizontal, mdiDotsVertical, mdiExportVariant, mdiPlusBoxOutline,
+} from '@mdi/js';
 import { useState, type ReactNode } from 'react';
-import { appLink, install, phone, trapped, useInstallOffer } from '../device';
+import { appLink, firstTapFrom, install, phone, trapped, useInstallOffer } from '../device';
 import { Icon } from '../Icon';
 import { Purse } from '../Purse';
 
@@ -20,6 +23,49 @@ const Bubble = ({ icon }: { icon: string }) => <span className="tap-here"><Icon 
 const MenuRow = ({ text, icon }: { text: string; icon?: string }) => (
   <span className="menu-row">{text}{icon && <Icon path={icon} />}</span>
 );
+
+/** Safari's page menu: three lines, the last one shorter. */
+const LINES = 'M3 5h18v2H3zM3 11h18v2H3zM3 17h12v2H3z';
+
+/** The button to tap, with an arrow above it. */
+const Target = ({ icon }: { icon: string }) => (
+  <span className="target">
+    <span className="target-arrow"><Icon path={mdiArrowDownBold} size={24} /></span>
+    <Bubble icon={icon} />
+  </span>
+);
+const Address = ({ children }: { children?: ReactNode }) => <span className="address">{children}<em>{location.host}</em></span>;
+
+/** The first step or two, up to Share, drawn like the browser bar on this iPhone. */
+function stepsToShare(): { text: ReactNode; picture: ReactNode }[] {
+  const share = { text: <>Tap <strong>Share</strong></>, picture: <MenuRow text="Share" icon={mdiExportVariant} /> };
+  const seen = <small>If you can already see <span className="inline-icon"><Icon path={mdiExportVariant} size={18} /></span>, tap that and skip step 2.</small>;
+  switch (firstTapFrom(navigator.userAgent)) {
+    case 'lines':
+      return [{
+        text: <>Tap the <strong>three lines</strong> next to the address {seen}</>,
+        picture: <span className="browser-bar"><Icon path={mdiChevronLeft} /><Address><Target icon={LINES} /></Address><Icon path={mdiCheckboxMultipleBlankOutline} /></span>,
+      }, share];
+    case 'dots':
+      return [{
+        text: <>Tap the <strong>three dots</strong> next to the address {seen}</>,
+        picture: <span className="browser-bar"><Icon path={mdiChevronLeft} /><Address /><Target icon={mdiDotsHorizontal} /></span>,
+      }, share];
+    case 'top':
+      return [{ text: <>Tap <strong>Share</strong> next to the address</>, picture: <span className="browser-bar"><Address /><Target icon={mdiExportVariant} /></span> }];
+    case 'menu':
+      return [{ text: 'Open your browser’s menu', picture: <Bubble icon={mdiDotsHorizontal} /> }, share];
+    case 'share':
+      return [{
+        text: <>Tap <strong>Share</strong> <small>Can’t see it? Scroll up a little and the buttons come back.</small></>,
+        picture: (
+          <span className="browser-bar spread">
+            <Icon path={mdiChevronLeft} /><Icon path={mdiChevronRight} /><Target icon={mdiExportVariant} /><Icon path={mdiBookOpenOutline} /><Icon path={mdiCheckboxMultipleBlankOutline} />
+          </span>
+        ),
+      }];
+  }
+}
 
 function CopyLink() {
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
@@ -41,6 +87,7 @@ function CopyLink() {
 export function InstallScreen({ onStay }: { onStay: () => void }) {
   const offer = useInstallOffer();
   const [done, setDone] = useState(false);
+  const toShare = stepsToShare();
   const browser = phone === 'iphone' ? 'Safari' : 'Chrome';
 
   if (done) {
@@ -70,15 +117,11 @@ export function InstallScreen({ onStay }: { onStay: () => void }) {
       ) : phone === 'iphone' ? (
         <>
           <h1 className="opening-name">Put me on your iPhone</h1>
-          <p>Three taps, just this once.</p>
+          <p>A few taps, just this once.</p>
           <ol className="steps">
-            <Step
-              n={1}
-              text={<>Tap <strong>Share</strong>. If you can’t see it, tap the button next to the address first.</>}
-              picture={<span className="browser-bar"><i /><Bubble icon={mdiExportVariant} /></span>}
-            />
-            <Step n={2} text={<>Scroll down and tap <strong>Add to Home Screen</strong></>} picture={<MenuRow text="Add to Home Screen" icon={mdiPlusBoxOutline} />} />
-            <Step n={3} text={<>Tap <strong>Add</strong>, then open me from my new icon</>} picture={<img src="./apple-touch-icon.png" alt="" />} />
+            {toShare.map((step, i) => <Step key={i} n={i + 1} {...step} />)}
+            <Step n={toShare.length + 1} text={<>Scroll down and tap <strong>Add to Home Screen</strong> <small>Can’t find it? Tap <strong>View More</strong> first, if you see it.</small></>} picture={<MenuRow text="Add to Home Screen" icon={mdiPlusBoxOutline} />} />
+            <Step n={toShare.length + 2} text={<>Tap <strong>Add</strong>, then open me from my new icon</>} picture={<img src="./apple-touch-icon.png" alt="" />} />
           </ol>
         </>
       ) : (
